@@ -44,12 +44,12 @@ const LANGS = {
     gtNote: '', alphabetNote: 'הסדר הוא סדר האלף-בית הרוסי.',
   },
   es: {
-    name: 'ספרדית', in: 'בספרדית', dir: 'ltr', sr: 'es-ES', gt: 'es', script: 'A-Za-z\\u00C0-\\u00FF', marks: null, fold: true,
+    name: 'ספרדית', in: 'בספרדית', dir: 'ltr', sr: 'es-MX', gt: 'es', script: 'A-Za-z\\u00C0-\\u00FF', marks: null, fold: true,
     alphabet: 'abcdefghijlmnopqrstuvyzñáéíóú', tab: 'A B', test: '¡Hola! ¿Qué tal?', hello: '¡Hola!', placeholder: 'Escribe aquí...',
     keyboard: 'אפשר לכתוב גם בלי סימנים (á, é, ñ): טעות קטנה נסלחת.',
-    learner: 'אני דובר עברית שלומד ספרדית. ענה בעברית, בקצרה ובבהירות, בלי טבלאות. כתוב כל מילה ספרדית גם בספרדית וגם בתעתיק עברי.',
-    parts: 'וגם לסיומות הפועל ולמילות היחס', why: 'הטיה, זמן, דקדוק או ביטוי קבוע, ואם יש הבדל בין ספרד לאמריקה הלטינית', variety: 'ספרדית',
-    voiceNote: '', gtNote: '', alphabetNote: '',
+    learner: 'אני דובר עברית שלומד ספרדית של אמריקה הלטינית. ענה בעברית, בקצרה ובבהירות, בלי טבלאות. כתוב כל מילה ספרדית גם בספרדית וגם בתעתיק עברי.',
+    parts: 'וגם לסיומות הפועל ולמילות היחס', why: 'הטיה, זמן, דקדוק או ביטוי קבוע, ואם יש הבדל בין ספרד לאמריקה הלטינית', variety: 'ספרדית (של אמריקה הלטינית)',
+    voiceNote: 'הקורס מלמד ספרדית של אמריקה הלטינית (ustedes, c ו-z נשמעות ס). כל קול ספרדי יתאים.', gtNote: '', alphabetNote: '',
   },
   pt: {
     name: 'פורטוגזית', in: 'בפורטוגזית', dir: 'ltr', sr: 'pt-BR', gt: 'pt', script: 'A-Za-z\\u00C0-\\u00FF', marks: null, fold: true,
@@ -629,7 +629,8 @@ function dailyQuestions() {
 }
 
 // ---- "which form fits the sentence?" (cloze): a verb or adjective in a sentence is blanked out ----
-let CLOZE_WORDS = null; // normalized word -> how to inflect it
+let CLOZE_WORDS = null;
+const ARTICLES = new Set(['el', 'la', 'los', 'las', 'un', 'una', 'o', 'a', 'os', 'as', 'um', 'uma']); // normalized word -> how to inflect it
 function clozeWords() {
   if (CLOZE_WORDS) return CLOZE_WORDS;
   CLOZE_WORDS = new Map();
@@ -647,7 +648,11 @@ function clozeWords() {
   if (!isAr()) {
     // a form that is also another kind of word (Spanish "como" = I eat / like) is not blanked out
     for (const e of ENTRY.values()) {
-      if (e.kind === 'word' && !/\s/.test(e.ar.trim()) && !['verb', 'conj', 'adj', 'feel'].includes(e.cat)) CLOZE_WORDS.delete(normT(e.ar));
+      if (e.kind !== 'word' || ['verb', 'conj', 'adj', 'feel'].includes(e.cat)) continue;
+      const w = sentWords(e.ar);
+      if (w.length === 1) CLOZE_WORDS.delete(normT(w[0]));
+      // a noun with its article ("el trabajo", "o trabalho") is not a verb form
+      else if (w.length === 2 && ARTICLES.has(normT(w[0]))) CLOZE_WORDS.delete(normT(w[1]));
     }
     return CLOZE_WORDS;
   }

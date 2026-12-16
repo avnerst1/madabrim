@@ -17,6 +17,8 @@ const SHELL = [
   'courses/index.json',
   'courses/ar-he/course.json',
   'courses/ru-he/course.json',
+  'courses/es-he/course.json',
+  'courses/pt-he/course.json',
 ];
 
 self.addEventListener('install', (event) => {
