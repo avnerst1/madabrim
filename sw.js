@@ -1,7 +1,7 @@
 // Service worker: app shell is cache-first, course content is network-first
 // (so new lessons arrive when online and the cached copy is used offline).
 // Bump VERSION whenever app files change so phones pick up the new shell.
-const VERSION = 'madabrim-v11';
+const VERSION = 'madabrim-v12';
 const SHELL = [
   './',
   'index.html',
@@ -12,8 +12,13 @@ const SHELL = [
   'icons/icon-512.png',
   'fonts/noto-naskh-arabic-arabic-400-normal.woff2',
   'fonts/noto-naskh-arabic-arabic-700-normal.woff2',
+  'fonts/noto-sans-cyrillic-400-normal.woff2',
+  'fonts/noto-sans-cyrillic-700-normal.woff2',
   'courses/index.json',
   'courses/ar-he/course.json',
+  'courses/ru-he/course.json',
+  'courses/es-he/course.json',
+  'courses/pt-he/course.json',
 ];
 
 self.addEventListener('install', (event) => {
