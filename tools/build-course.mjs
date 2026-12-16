@@ -11,13 +11,13 @@ const src = fs.readFileSync(path.join(dir, 'course.txt'), 'utf8').split('\n');
 const SCRIPTS = { ar: /[؀-ۿ]/, ru: /[Ѐ-ӿ]/ };
 const LATIN = /[A-Za-zÀ-ÿ]/;
 let AR = SCRIPTS.ar;
-const course = { id: '', title: '', lang: '', ui: '', version: 1, categories: [], units: [], tenses: [], verbs: [], adjs: [] };
+const course = { id: '', title: '', lang: '', ui: '', version: 1, categories: [], units: [], tenses: [], verbs: [], adjs: [], nouns: [] };
 // Arabic defaults; other courses declare their own with @persons / @tense / @adjforms / @adjsubj
 const AR_PERSONS = 8;
 let nPersons = AR_PERSONS;
 let adjForms = 3;
 const overrides = new Map();
-let unit = null, lesson = null, verb = null, adj = null;
+let unit = null, lesson = null, verb = null, adj = null, noun = null;
 const errors = [];
 const seen = new Map();
 // conjugation drills: tenses a lesson can unlock ("X <tense>"), all but past derived from the bare (subjunctive) form
@@ -65,13 +65,25 @@ src.forEach((raw, i) => {
     const [id, icon, title] = split(line.slice(9));
     course.categories.push({ id, icon, title });
   } else if (line.startsWith('@verb')) {
-    const [id, he] = split(line.slice(5));
+    // @verb id | Hebrew infinitive [| target-language infinitive, when it can't be derived]
+    const [id, he, lemma] = split(line.slice(5));
     verb = { id, he, forms: {} };
+    if (lemma) verb.lemma = lemma;
     course.verbs.push(verb);
   } else if (line.startsWith('@adj')) {
     const [id, he] = split(line.slice(4));
     adj = { id, he, forms: [] };
     course.adjs.push(adj);
+  } else if (line.startsWith('@noun')) {
+    // @noun id | Hebrew singular | Hebrew plural, then VN singular ~ tr | plural ~ tr
+    const [id, he, hePl] = split(line.slice(5));
+    if (!he || !hePl) errors.push(`${at}: @noun needs "id | Hebrew singular | Hebrew plural"`);
+    noun = { id, he, hePl, forms: [] };
+    course.nouns.push(noun);
+  } else if (line.startsWith('VN ')) {
+    const cells = split(line.slice(3)).map((c) => c.split('~').map((x) => x.trim()));
+    if (!noun || cells.length !== 2 || cells.some((c) => c.length !== 2 || !AR.test(c[0]) || AR.test(c[1]))) errors.push(`${at}: noun row needs 2 "form ~ tr" cells (singular | plural)`);
+    else noun.forms = cells;
   } else if (line.startsWith('VA ')) {
     const cells = split(line.slice(3)).map((c) => c.split('~').map((x) => x.trim()));
     if (cells.length !== adjForms || cells.some((c) => c.length !== 2 || !AR.test(c[0]) || AR.test(c[1]))) errors.push(`${at}: adjective row needs ${adjForms} "ar ~ tr" cells`);
@@ -135,6 +147,51 @@ src.forEach((raw, i) => {
 });
 
 course.verbs.forEach(deriveTenses);
+
+// ---- writing drill: dictionary form of each verb, and the Hebrew forms from courses/hebrew.txt ----
+const HE_PERSONS = 8; // אני, אתה, את, הוא, היא, אנחנו, אתם, הם
+const heVerbs = new Map(), heAdjs = new Map(), heAlias = new Map();
+const heFile = path.join(dir, '..', 'hebrew.txt');
+fs.readFileSync(heFile, 'utf8').split('\n').forEach((raw, i) => {
+  const line = raw.trim();
+  const at = `hebrew.txt line ${i + 1}`;
+  if (!line || line.startsWith('#')) return;
+  const cells = split(line.replace(/^(V!|V|A|=)\s+/, ''));
+  const list = (c) => (c === '-' ? null : c.split(',').map((x) => x.trim()));
+  if (line.startsWith('= ')) heAlias.set(cells[0], cells[1]);
+  else if (line.startsWith('A ')) {
+    const f = list(cells[1]);
+    if (!f || f.length !== 4) errors.push(`${at}: adjective needs 4 forms`);
+    heAdjs.set(cells[0], f);
+  } else if (/^V!? /.test(line)) {
+    const own = line.startsWith('V!');
+    const [pres, past, fut] = cells.slice(1).map(list);
+    if (pres && pres.length !== (own ? HE_PERSONS : 3)) errors.push(`${at}: present needs ${own ? HE_PERSONS : 3} forms`);
+    if (past?.length !== HE_PERSONS || fut?.length !== HE_PERSONS) errors.push(`${at}: past and future need ${HE_PERSONS} forms`);
+    heVerbs.set(cells[0], { inf: cells[0].replace(/\s*\(.*$/, ''), present: pres, past, future: fut, ...(own ? { own: true } : {}) });
+  } else errors.push(`${at}: unparsed: ${line}`);
+});
+const heLookup = (map, label) => map.get(label) || map.get(heAlias.get(label));
+for (const v of course.verbs) {
+  if (!v.lemma) {
+    if (course.lang === 'ar') v.lemma = (v.forms.past || v.forms.present)[3][0]; // Arabic dictionaries list verbs by "he did"
+    else {
+      const w = (v.forms.future?.[0]?.[0] || '').split(/\s+/);
+      if (course.lang === 'ru' && w.length === 2 && w[0].startsWith('бу́ду')) v.lemma = w[1];
+      else if (course.lang !== 'ru' && w.length > 1) v.lemma = w[w.length - 1];
+    }
+  }
+  if (!v.lemma) errors.push(`verb ${v.id}: can't derive the infinitive, add it as "@verb id | he | infinitive"`);
+  const h = heLookup(heVerbs, v.he);
+  if (!h) errors.push(`verb ${v.id}: no Hebrew forms for "${v.he}" in courses/hebrew.txt`);
+  else v.heb = h;
+}
+for (const a of course.adjs) {
+  const h = heLookup(heAdjs, a.he);
+  if (!h) errors.push(`adjective ${a.id}: no Hebrew forms for "${a.he}" in courses/hebrew.txt`);
+  else a.heb = h;
+}
+for (const n of course.nouns) if (!n.forms.length) errors.push(`noun ${n.id}: missing VN row`);
 if (course.persons && course.adjSubj && course.adjSubj.length !== course.persons.length) errors.push('@adjsubj needs one entry per person');
 for (const t of course.tenses) if (!course.verbs.some((v) => v.forms[t.id])) errors.push(`tense "${t.id}" has no verb forms`);
 const catIds = new Set(course.categories.map((c) => c.id));
@@ -153,4 +210,4 @@ if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 fs.writeFileSync(path.join(dir, 'course.json'), JSON.stringify(course));
 const lessons = course.units.flatMap((u) => u.lessons);
 const count = lessons.reduce((n, l) => n + (l.items?.length || 0) + (l.letters?.length || 0) + (l.lines?.length || 0), 0);
-console.log(`${course.id} v${course.version}: ${course.units.length} units, ${lessons.length} lessons, ${count} entries, ${course.verbs.length} verbs, ${course.adjs.length} adjectives, tenses: ${course.tenses.map((t) => t.id).join(' ')}`);
+console.log(`${course.id} v${course.version}: ${course.units.length} units, ${lessons.length} lessons, ${count} entries, ${course.verbs.length} verbs, ${course.adjs.length} adjectives, ${course.nouns.length} nouns, tenses: ${course.tenses.map((t) => t.id).join(' ')}`);
