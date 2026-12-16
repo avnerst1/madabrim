@@ -124,8 +124,8 @@ src.forEach((raw, i) => {
     const [ar, tr, he, note] = split(m[2]);
     let id = m[1].trim();
     if (!ar || !tr || !he) errors.push(`${at}: missing column`);
-    if (!AR.test(ar)) errors.push(`${at}: ar column has no Arabic: ${ar}`);
-    if (AR.test(tr) || AR.test(he)) errors.push(`${at}: Arabic inside tr/he: ${tr} / ${he}`);
+    if (!AR.test(ar)) errors.push(`${at}: no target-language text: ${ar}`);
+    if (AR.test(tr) || AR.test(he)) errors.push(`${at}: target-language text inside tr/he: ${tr} / ${he}`);
     if (seen.has(id) && seen.get(id) !== ar) errors.push(`${at}: id "${id}" reused for different text`);
     seen.set(id, ar);
     const item = { id, ar, tr, he };

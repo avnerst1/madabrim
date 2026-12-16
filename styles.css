@@ -10,6 +10,21 @@
   font-weight: 700;
   font-display: swap;
 }
+/* Cyrillic with stress marks: system fonts often misplace the accent (я́), Noto Sans places it right */
+@font-face {
+  font-family: "CyrSans";
+  src: url("fonts/noto-sans-cyrillic-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "CyrSans";
+  src: url("fonts/noto-sans-cyrillic-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
 
 :root {
   --bg: #f6f3ec;
@@ -59,7 +74,7 @@ body {
   line-height: 1.9;
 }
 /* "ar" marks target-language text; Russian, Spanish and Portuguese are left-to-right in the system font */
-body[data-lang]:not([data-lang="ar"]) .ar { font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; direction: ltr; line-height: 1.45; }
+body[data-lang]:not([data-lang="ar"]) .ar { font-family: "CyrSans", system-ui, -apple-system, "Segoe UI", Arial, sans-serif; direction: ltr; line-height: 1.45; }
 body[data-lang]:not([data-lang="ar"]) .sent-answer { direction: ltr; }
 body[data-lang]:not([data-lang="ar"]) .big-ar { font-size: 36px; }
 body[data-lang]:not([data-lang="ar"]) .mid-ar { font-size: 25px; }
