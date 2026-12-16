@@ -1,4 +1,4 @@
-@course es-he | ספרדית | es | he | 1
+@course es-he | ספרדית | es | he | 2
 @persons אני ~ yo | אתה / את ~ tú | הוא ~ él | היא ~ ella | אנחנו ~ nosotros | אתם / אתן ~ ustedes | הם / הן ~ ellos
 @tense present | הווה
 @tense past | עבר
@@ -1519,3 +1519,79 @@ VA triste ~ טְרִיסְטֶה | triste ~ טְרִיסְטֶה | tristes ~ ט�
 VA verde ~ בֶּרְדֶה | verde ~ בֶּרְדֶה | verdes ~ בֶּרְדֶס | verdes ~ בֶּרְדֶס
 @adj azul | כחול
 VA azul ~ אַסוּל | azul ~ אַסוּל | azules ~ אַסוּלֶס | azules ~ אַסוּלֶס
+
+# ---- nouns: singular | plural, for the writing drill (@noun id | Hebrew singular | Hebrew plural, then VN singular | plural) ----
+@noun casa | בית | בתים
+VN casa ~ קַסַא | casas ~ קַסַס
+@noun libro | ספר | ספרים
+VN libro ~ לִיבְּרוֹ | libros ~ לִיבְּרוֹס
+@noun mesa | שולחן | שולחנות
+VN mesa ~ מֶסַא | mesas ~ מֶסַס
+@noun silla | כיסא | כיסאות
+VN silla ~ סִייַא | sillas ~ סִייַס
+@noun ventana | חלון | חלונות
+VN ventana ~ בֶּנְטַנַא | ventanas ~ בֶּנְטַנַס
+@noun puerta | דלת | דלתות
+VN puerta ~ פְּוֶרְטַא | puertas ~ פְּוֶרְטַס
+@noun amigo | חבר | חברים
+VN amigo ~ אַמִיגוֹ | amigos ~ אַמִיגוֹס
+@noun amiga | חברה | חברות
+VN amiga ~ אַמִיגַא | amigas ~ אַמִיגַס
+@noun hermano | אח | אחים
+VN hermano ~ אֶרְמַנוֹ | hermanos ~ אֶרְמַנוֹס
+@noun hermana | אחות | אחיות
+VN hermana ~ אֶרְמַנַא | hermanas ~ אֶרְמַנַס
+@noun hijo | בן | בנים
+VN hijo ~ אִיחוֹ | hijos ~ אִיחוֹס
+@noun hija | בת | בנות
+VN hija ~ אִיחַא | hijas ~ אִיחַס
+@noun nino | ילד | ילדים
+VN niño ~ נִינְיוֹ | niños ~ נִינְיוֹס
+@noun persona | אדם | אנשים
+VN persona ~ פֶּרְסוֹנַא | personas ~ פֶּרְסוֹנַס
+@noun ciudad | עיר | ערים
+VN ciudad ~ סְיוּדַד | ciudades ~ סְיוּדַדֶס
+@noun calle | רחוב | רחובות
+VN calle ~ קַיֶה | calles ~ קַיֶס
+@noun carro | מכונית | מכוניות
+VN carro ~ קַרּוֹ | carros ~ קַרּוֹס
+@noun dia | יום | ימים
+VN día ~ דִיאַ | días ~ דִיאַס
+@noun mes | חודש | חודשים
+VN mes ~ מֶס | meses ~ מֶסֶס
+@noun ano | שנה | שנים
+VN año ~ אַנְיוֹ | años ~ אַנְיוֹס
+@noun semana | שבוע | שבועות
+VN semana ~ סֶמַנַא | semanas ~ סֶמַנַס
+@noun idioma | שפה | שפות
+VN idioma ~ אִידְיוֹמַא | idiomas ~ אִידְיוֹמַס
+@noun palabra | מילה | מילים
+VN palabra ~ פַּלַבְּרַא | palabras ~ פַּלַבְּרַס
+@noun medico | רופא | רופאים
+VN médico ~ מֶדִיקוֹ | médicos ~ מֶדִיקוֹס
+@noun profesor | מורה | מורים
+VN profesor ~ פְּרוֹפֶסוֹר | profesores ~ פְּרוֹפֶסוֹרֶס
+@noun estudiante | סטודנט | סטודנטים
+VN estudiante ~ אֶסְטוּדְיַנְטֶה | estudiantes ~ אֶסְטוּדְיַנְטֶס
+@noun cuarto | חדר | חדרים
+VN cuarto ~ קְוַרְטוֹ | cuartos ~ קְוַרְטוֹס
+@noun mano | יד | ידיים
+VN mano ~ מַנוֹ | manos ~ מַנוֹס
+@noun ojo | עין | עיניים
+VN ojo ~ אוֹחוֹ | ojos ~ אוֹחוֹס
+@noun manzana | תפוח | תפוחים
+VN manzana ~ מַנְסַנַא | manzanas ~ מַנְסַנַס
+@noun tienda | חנות | חנויות
+VN tienda ~ טְיֶנְדַא | tiendas ~ טְיֶנְדַס
+@noun lapiz | עיפרון | עפרונות
+VN lápiz ~ לַאפִּיס | lápices ~ לַאפִּיסֶס
+@noun mujer | אישה | נשים
+VN mujer ~ מוּחֶר | mujeres ~ מוּחֶרֶס
+@noun hombre | גבר | גברים
+VN hombre ~ אוֹמְבְּרֶה | hombres ~ אוֹמְבְּרֶס
+@noun perro | כלב | כלבים
+VN perro ~ פֶּרוֹ | perros ~ פֶּרוֹס
+@noun hotel | מלון | מלונות
+VN hotel ~ אוֹטֶל | hoteles ~ אוֹטֶלֶס
+@noun luz | אור | אורות
+VN luz ~ לוּס | luces ~ לוּסֶס

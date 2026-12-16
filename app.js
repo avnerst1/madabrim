@@ -3,7 +3,7 @@
    (generated from course.txt by tools/build-course.mjs). Progress lives in localStorage. */
 'use strict';
 
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.8.0';
 const $app = document.getElementById('app');
 const $title = document.getElementById('title');
 const $back = document.getElementById('backBtn');
@@ -332,6 +332,7 @@ function viewHome() {
     ${nextLesson ? `<a class="btn" href="#/lesson/${nextLesson.id}">▶ להמשיך: ${esc(nextLesson.title)}</a>` : ''}
     <a class="btn secondary" href="#/review">🔁 חזרה (${due})</a>
     ${mistakeList().length ? `<a class="btn secondary" href="#/quiz/daily">📅 טעויות לתרגול (${mistakeList().length})</a>` : ''}
+    <a class="btn secondary" href="#/drill/verb">✍️ תרגול הטיות</a>
   </div>`;
   for (const u of course.units) {
     const done = u.lessons.filter(lessonDone).length;
@@ -884,6 +885,172 @@ function viewConjPicker() {
   render();
 }
 
+// ---------- writing drill: endless stream of forms to type (verbs / adjectives / nouns) ----------
+// Each question shows either a target-language word + the form to make ("كَتَب → אנחנו · עבר"),
+// or the inflected Hebrew ("כתבנו"), and the learner types the form in the target language.
+const DRILL_KINDS = [['verb', 'פעלים'], ['adj', 'תארים'], ['noun', 'שמות עצם']];
+const DRILL_DIRS = [['mix', 'מעורב'], ['t', 'מהשפה'], ['he', 'מעברית']];
+const drillPrefs = () => Object.assign({ dir: 'mix', tenses: null }, store.get('lingo:drill', {}));
+// Hebrew person for a person label of the course: index into אני, אתה, את, הוא, היא, אנחנו, אתם, הם
+function hePerson(label) {
+  const l = label.split(' / ')[0].trim();
+  const i = l.startsWith('אני') ? 0 : ['אני', 'אתה', 'את', 'הוא', 'היא', 'אנחנו', 'אתם', 'הם'].indexOf(l);
+  return { i, fem: i === 2 || i === 4 || /\(נ\)/.test(l), pron: l };
+}
+// the Hebrew of a verb form ("אנחנו כתבנו"), or null when Hebrew has no matching form
+function heVerbForm(v, tid, p) {
+  const h = v.heb;
+  if (!h) return null;
+  const { i, fem, pron } = hePerson(PERSONS[p][0]);
+  if (i < 0) return null;
+  const g = i >= 5 ? 2 : fem ? 1 : 0;
+  let form;
+  if (tid === 'present' || tid === 'progressive') {
+    if (!h.present) return null;
+    form = h.own ? h.present[i] : h.present[g];
+    if (tid === 'progressive') form += ' (עכשיו)';
+  } else if (tid === 'want') {
+    if (h.own) return null;
+    form = ['רוצה', 'רוצה', 'רוצים'][g] + ' ' + h.inf;
+  } else if (tid === 'past' || tid === 'future') form = h[tid][i];
+  else return null;
+  return h.own ? form : `${pron} ${form}`;
+}
+// Hebrew adjective form for a course adjective form (זכר / נקבה / רבים / סתמי ...)
+function heAdjIndex(name) {
+  if (/נקבה/.test(name)) return /רבות/.test(name) ? 3 : 1;
+  return /רבים/.test(name) ? 2 : 0;
+}
+function nounEntry(n, f) {
+  const id = `N:${n.id}:${f}`;
+  const e = { id, kind: 'noun', ar: n.forms[f][0], tr: n.forms[f][1], he: f ? n.hePl : n.he, noun: n, f };
+  EXTRA.set(id, e);
+  return e;
+}
+function drillQuestion(kind, prefs) {
+  const dirOf = (heOk) => (prefs.dir === 'he' && heOk ? 'he' : prefs.dir === 't' || !heOk ? 't' : pick(['t', 'he']));
+  if (kind === 'verb') {
+    const tenses = (course.tenses || []).filter((t) => prefs.tenses.includes(t.id));
+    const tense = pick(tenses);
+    const v = pick((course.verbs || []).filter((x) => x.forms[tense.id]));
+    const p = Math.floor(Math.random() * PERSONS.length);
+    const e = conjEntry(v, tense, p);
+    const heForm = heVerbForm(v, tense.id, p);
+    const dir = dirOf(!!heForm);
+    const who = `${esc(PERSONS[p][0])} ${arSpan(PERSONS[p][1])}`;
+    const prompt = dir === 'he'
+      ? `<div class="q">איך אומרים ${L().in}?</div><div class="he-big">${esc(heForm)}</div><div class="small muted">${esc(tense.title)} · ${arSpan(PERSONS[p][1])}</div>`
+      : `<div class="q">כתוב/י את הפועל בהטיה</div><div class="big-ar">${arSpan(v.lemma)}</div><div class="small muted">${esc(v.he)}</div>
+         <div class="drill-to">← <b>${who}</b> · <b>${esc(tense.title)}</b></div>`;
+    return { e, key: e.id, prompt, answers: [e.ar, `${PERSONS[p][1]} ${e.ar}`], mistake: e };
+  }
+  if (kind === 'adj') {
+    const a = pick(course.adjs);
+    const dir0 = dirOf(!!a.heb);
+    // asking for the base form from the base form is no question: only from Hebrew
+    const fs = ADJ_FORM.map((_, f) => f).filter((f) => dir0 === 'he' || a.forms[f][0] !== a.forms[0][0]);
+    const f = fs.length ? pick(fs) : 0;
+    const dir = fs.length ? dir0 : 'he';
+    const [ar, tr] = a.forms[f];
+    const id = `AF:${a.id}:${f}`;
+    const e = { id, kind: 'adj', ar, tr, he: `${a.he} (${ADJ_FORM[f]})`, adj: a, f };
+    EXTRA.set(id, e);
+    const prompt = dir === 'he'
+      ? `<div class="q">איך אומרים ${L().in}?</div><div class="he-big">${esc(a.heb ? a.heb[heAdjIndex(ADJ_FORM[f])] : a.he)}</div><div class="small muted">(${esc(ADJ_FORM[f])})</div>`
+      : `<div class="q">כתוב/י את התואר בצורה הנכונה</div><div class="big-ar">${arSpan(a.forms[0][0])}</div><div class="small muted">${esc(a.he)}</div>
+         <div class="drill-to">← <b>${esc(ADJ_FORM[f])}</b></div>`;
+    const p = Object.keys(ADJ_SUBJ).find((k) => ADJ_SUBJ[k] === f);
+    return { e, key: id, prompt, answers: [ar], mistake: p !== undefined ? adjEntry(a, +p) : null };
+  }
+  const n = pick(course.nouns);
+  const f = Math.random() < 0.5 ? 0 : 1;
+  const e = nounEntry(n, f);
+  const dir = dirOf(true);
+  const name = f ? 'רבים' : 'יחיד';
+  const prompt = dir === 'he'
+    ? `<div class="q">איך אומרים ${L().in}?</div><div class="he-big">${esc(e.he)}</div><div class="small muted">(${name})</div>`
+    : `<div class="q">כתוב/י את שם העצם ב${name}</div><div class="big-ar">${arSpan(n.forms[1 - f][0])}</div><div class="small muted">${esc(f ? n.he : n.hePl)}</div>
+       <div class="drill-to">← <b>${name}</b></div>`;
+  const table = () => `<div style="margin-top:10px"><table class="grid conj-table">${n.forms.map(([ar, tr], i) => `<tr class="${i === f ? 'hl' : ''}">
+    <td>${i ? 'רבים' : 'יחיד'}</td><td data-play="${esc(ar)}">${arSpan(ar)}</td><td class="tr small">${esc(tr)}</td><td>${esc(i ? n.hePl : n.he)}</td></tr>`).join('')}</table></div>`;
+  return { e, key: e.id, prompt, answers: [e.ar], table, mistake: null };
+}
+// typed answer check: same rules as the rest of the app (no harakat / stress / accents needed), an article before a noun is fine
+function drillCorrect(typed, answers) {
+  const t = foldT(typed);
+  const strip = (s) => s.replace(/^(el|la|los|las|un|una|o|a|os|as|um|uma) /, '');
+  return answers.some((a) => { const x = foldT(a); return t === x || strip(t) === x; });
+}
+
+function viewDrill(kind) {
+  setHeader('תרגול כתיבה: הטיות', '#/review'); setTab('review');
+  const has = { verb: (course.verbs || []).length && (course.tenses || []).length, adj: (course.adjs || []).length, noun: (course.nouns || []).length };
+  if (!has[kind]) kind = DRILL_KINDS.map(([k]) => k).find((k) => has[k]);
+  if (!kind) { $app.innerHTML = '<div class="empty">אין עדיין פעלים, תארים או שמות עצם לתרגול בקורס הזה.</div>'; return; }
+  const prefs = drillPrefs();
+  const learned = tensesUpTo().map((t) => t.id);
+  const allT = (course.tenses || []).map((t) => t.id);
+  prefs.tenses = (prefs.tenses || []).filter((t) => allT.includes(t));
+  if (!prefs.tenses.length) prefs.tenses = learned.length ? learned : allT;
+  const save = () => store.set('lingo:drill', { dir: prefs.dir, tenses: prefs.tenses });
+  let right = 0, total = 0, run = 0, last = null;
+  const retry = []; // wrong answers come back a few questions later
+  const nextQ = () => {
+    const due = retry.findIndex((r) => r.at <= total);
+    if (due >= 0) return retry.splice(due, 1)[0].q;
+    let q;
+    for (let k = 0; k < 6; k++) { q = drillQuestion(kind, prefs); if (q.key !== last) break; }
+    return q;
+  };
+  const render = () => {
+    const q = nextQ();
+    last = q.key;
+    const tenseChips = kind === 'verb' ? `<div class="seg drill-tenses">${(course.tenses || []).map((t) =>
+      `<button data-tense="${t.id}" class="${prefs.tenses.includes(t.id) ? 'on' : ''}">${esc(t.title)}</button>`).join('')}</div>` : '';
+    $app.innerHTML = `<div class="seg drill-kinds">${DRILL_KINDS.filter(([k]) => has[k]).map(([k, t]) => `<button data-kind="${k}" class="${k === kind ? 'on' : ''}">${t}</button>`).join('')}</div>
+      ${tenseChips}
+      <div class="seg drill-dirs"><span class="small muted" style="align-self:center">השאלה:</span>${DRILL_DIRS.map(([d, t]) => `<button data-dir="${d}" class="${prefs.dir === d ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <div class="drill-score small muted">✓ ${right} / ${total}${run >= 3 ? ` · 🔥 ${run} ברצף` : ''}</div>
+      <div class="card"><div class="prompt">${q.prompt}${hintTr(q.e.tr)}</div>
+      <input type="text" id="typed" class="ar type-box" ${langAttr()} dir="${L().dir}" placeholder="${esc(L().placeholder)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <div class="btns" style="margin-top:10px"><button class="btn ghost" id="skip">🤷 לא יודע/ת</button><button class="btn" id="check" disabled>בדיקה</button></div>
+      <p class="small muted" style="margin:6px 0 0">${esc(L().keyboard)}</p>
+      <div id="fb"></div></div>`;
+    bindPlay();
+    $app.querySelectorAll('[data-kind]').forEach((b) => (b.onclick = () => { location.hash = '#/drill/' + b.dataset.kind; }));
+    $app.querySelectorAll('[data-dir]').forEach((b) => (b.onclick = () => { prefs.dir = b.dataset.dir; save(); render(); }));
+    $app.querySelectorAll('[data-tense]').forEach((b) => (b.onclick = () => {
+      const t = b.dataset.tense;
+      if (prefs.tenses.includes(t)) { if (prefs.tenses.length > 1) prefs.tenses = prefs.tenses.filter((x) => x !== t); } else prefs.tenses.push(t);
+      save(); render();
+    }));
+    const box = document.getElementById('typed');
+    const checkBtn = document.getElementById('check');
+    let done = false;
+    box.oninput = () => (checkBtn.disabled = !box.value.trim());
+    const answer = (gaveUp) => {
+      if (done) return;
+      done = true;
+      const said = box.value.trim();
+      const ok = !gaveUp && drillCorrect(said, q.answers);
+      total++; if (ok) { right++; run++; } else { run = 0; retry.push({ q, at: total + 3 }); if (q.mistake) addMistake(q.mistake); }
+      box.disabled = true; checkBtn.disabled = true; document.getElementById('skip').disabled = true;
+      box.style.borderColor = ok ? 'var(--good)' : 'var(--bad)';
+      showFeedback(q.e, ok, render, true);
+      const fbox = document.querySelector('#fb .feedback');
+      if (!ok && said) fbox.insertAdjacentHTML('afterbegin', `<div class="small" style="margin-bottom:6px">כתבת: <span class="ar" ${langAttr()}>${esc(said)}</span></div>`);
+      // verbs and adjectives already get their table from showFeedback
+      if (!ok && q.table) { fbox.insertAdjacentHTML('beforeend', q.table()); bindPlay(fbox); }
+      $app.querySelector('.drill-score').textContent = `✓ ${right} / ${total}${run >= 3 ? ` · 🔥 ${run} ברצף` : ''}`;
+    };
+    checkBtn.onclick = () => answer(false);
+    document.getElementById('skip').onclick = () => answer(true);
+    box.onkeydown = (ev) => { if (ev.key === 'Enter' && box.value.trim()) { ev.preventDefault(); answer(false); } };
+    box.focus({ preventScroll: true });
+  };
+  render();
+}
+
 function renderQuestion(q, qi, total, record, next) {
   const { e, type } = q;
   const top = `<div class="quiz-top"><span class="small muted">${qi + 1}/${total}</span><div class="bar"><i style="width:${(qi / total) * 100}%"></i></div></div>`;
@@ -1144,6 +1311,7 @@ function viewReview() {
     </div>
     <div class="card"><h3>תרגולים נוספים</h3>
       <p class="small muted" style="margin:0 0 8px">${tenses.length ? `הטיות לפי מה שלמדת: ${tenses.map((t) => esc(t.title)).join(', ')}. אפשר לבחור גם זמנים אחרים.` : 'אפשר לבחור אילו זמנים לתרגל.'}</p>
+      <a class="btn block" href="#/drill/verb" style="margin-bottom:8px">✍️ תרגול כתיבה: פעלים, תארים ושמות עצם</a>
       <div class="btns"><a class="btn secondary" href="#/quiz/conj">🔁 הטיות פעלים ותארים</a><a class="btn secondary" href="#/quiz/sent">🧩 בניית משפטים</a></div>
     </div>
     ${!seen.length ? `<div class="empty">עוד לא למדת מילים. התחל מהשיעור הראשון 🙂<br><br><a class="btn" href="#/">לשיעורים</a></div>` : ''}`;
@@ -1525,6 +1693,7 @@ function route() {
   if (r === 'lesson') viewLesson(a);
   else if (r === 'learn') viewLearn(a);
   else if (r === 'quiz') viewQuiz(a, b);
+  else if (r === 'drill') viewDrill(a);
   else if (r === 'review') viewReview();
   else if (r === 'words') viewWords();
   else if (r === 'dict') viewDict(a);
