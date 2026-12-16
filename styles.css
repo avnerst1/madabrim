@@ -58,6 +58,16 @@ body {
   unicode-bidi: isolate;
   line-height: 1.9;
 }
+/* "ar" marks target-language text; Russian, Spanish and Portuguese are left-to-right in the system font */
+body[data-lang]:not([data-lang="ar"]) .ar { font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; direction: ltr; line-height: 1.45; }
+body[data-lang]:not([data-lang="ar"]) .sent-answer { direction: ltr; }
+body[data-lang]:not([data-lang="ar"]) .big-ar { font-size: 36px; }
+body[data-lang]:not([data-lang="ar"]) .mid-ar { font-size: 25px; }
+body[data-lang]:not([data-lang="ar"]) .word-row .ar { font-size: 21px; }
+body[data-lang]:not([data-lang="ar"]) .choice.ar { font-size: 21px; }
+body[data-lang]:not([data-lang="ar"]) .word-tile { font-size: 20px; }
+body[data-lang]:not([data-lang="ar"]) .dialogue .bubble .ar { font-size: 19px; }
+body[data-lang]:not([data-lang="ar"]) table.grid .ar, body[data-lang]:not([data-lang="ar"]) .conj-table .ar { font-size: 17px; }
 .tr { color: var(--muted); }
 button { font: inherit; color: inherit; }
 a { color: var(--brand); }

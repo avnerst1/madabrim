@@ -19,7 +19,75 @@ const MIN = 60e3, DAY = 864e5;
 const today = () => new Date().toISOString().slice(0, 10);
 const HARAKAT = /[ً-ٰٟـ]/g;
 const stripHarakat = (s) => s.replace(HARAKAT, '');
-const normAr = (s) => stripHarakat(s).replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[؟?!،,.\-…]/g, '').replace(/\s+/g, ' ').trim();
+
+// ---------- languages ----------
+// The course data keeps the target-language text in fields named "ar" (the first course was Arabic).
+const LANGS = {
+  ar: {
+    name: 'ערבית', in: 'בערבית', dir: 'rtl', sr: 'ar-JO', gt: 'ar', script: '\\u0600-\\u06FF', marks: HARAKAT,
+    marksLabel: 'להציג ניקוד (<span class="ar">حَرَكات</span>)', alphabet: 'ابتثجحخدذرزسشصضطظعغفقكلمنهوي', order: 'ابتثجحخدذرزسشصضطظعغفقكلمنهويةىء',
+    tab: 'ا ب', test: 'مَرحَبا، كيف حالَك؟', hello: 'مَرحَبا', placeholder: 'اكتب هنا...',
+    keyboard: 'צריך מקלדת ערבית בטלפון (הגדרות ← מקלדת ← הוספת מקלדת ← ערבית). אין צורך בניקוד.',
+    learner: 'אני דובר עברית שלומד ערבית מדוברת (פלסטינית/לבנטינית). ענה בעברית, בקצרה ובבהירות, בלי טבלאות. כתוב כל מילה ערבית גם בכתב ערבי וגם בתעתיק עברי.',
+    parts: 'וגם לתחיליות/סיומות כמו بـ, الـ, ـي, ـك', why: 'שורש, הטיה, דקדוק או ביטוי קבוע, ואם יש הבדל מהערבית הספרותית', variety: 'ערבית מדוברת',
+    voiceNote: 'הקול של הטלפון מבטא ערבית סטנדרטית, אז לפעמים ההגייה תהיה "רשמית" יותר מהמדוברת. התעתיק בעברית מראה את ההגייה המדוברת.',
+    gtNote: 'שים לב: Google מתרגם לערבית ספרותית, לא למדוברת.', alphabetNote: 'הסדר הוא סדר האלף-בית הערבי.',
+  },
+  ru: {
+    name: 'רוסית', in: 'ברוסית', dir: 'ltr', sr: 'ru-RU', gt: 'ru', script: '\\u0400-\\u04FF', marks: /́/g, speakClean: true,
+    marksLabel: 'להציג סימני הטעמה (<span class="ar">а́</span>)', alphabet: 'абвгдеёжзийклмнопрстуфхцчшщъыьэюя', order: 'абвгдеёжзийклмнопрстуфхцчшщъыьэюя',
+    tab: 'А Б', test: 'Приве́т! Как дела́?', hello: 'Приве́т!', placeholder: 'Пиши́ здесь...',
+    keyboard: 'צריך מקלדת רוסית בטלפון (הגדרות ← מקלדת ← הוספת מקלדת ← רוסית). אין צורך בסימני הטעמה, ואפשר לכתוב е במקום ё.',
+    learner: 'אני דובר עברית שלומד רוסית. ענה בעברית, בקצרה ובבהירות, בלי טבלאות. כתוב כל מילה רוסית גם באותיות רוסיות (עם סימן הטעמה) וגם בתעתיק עברי.',
+    parts: 'וגם לתחיליות, לסיומות ולסיומות היחסה (падежи)', why: 'הטיה, יחסה (падеж), אספקט, דקדוק או ביטוי קבוע', variety: 'רוסית',
+    voiceNote: 'סימני ההטעמה (а́) מראים איזו הברה מודגשת. בטקסט רוסי רגיל לא כותבים אותם.',
+    gtNote: '', alphabetNote: 'הסדר הוא סדר האלף-בית הרוסי.',
+  },
+  es: {
+    name: 'ספרדית', in: 'בספרדית', dir: 'ltr', sr: 'es-ES', gt: 'es', script: 'A-Za-z\\u00C0-\\u00FF', marks: null, fold: true,
+    alphabet: 'abcdefghijlmnopqrstuvyzñáéíóú', tab: 'A B', test: '¡Hola! ¿Qué tal?', hello: '¡Hola!', placeholder: 'Escribe aquí...',
+    keyboard: 'אפשר לכתוב גם בלי סימנים (á, é, ñ): טעות קטנה נסלחת.',
+    learner: 'אני דובר עברית שלומד ספרדית. ענה בעברית, בקצרה ובבהירות, בלי טבלאות. כתוב כל מילה ספרדית גם בספרדית וגם בתעתיק עברי.',
+    parts: 'וגם לסיומות הפועל ולמילות היחס', why: 'הטיה, זמן, דקדוק או ביטוי קבוע, ואם יש הבדל בין ספרד לאמריקה הלטינית', variety: 'ספרדית',
+    voiceNote: '', gtNote: '', alphabetNote: '',
+  },
+  pt: {
+    name: 'פורטוגזית', in: 'בפורטוגזית', dir: 'ltr', sr: 'pt-BR', gt: 'pt', script: 'A-Za-z\\u00C0-\\u00FF', marks: null, fold: true,
+    alphabet: 'abcdefghijlmnopqrstuvxzçãõáéíóúâêô', tab: 'A B', test: 'Olá! Tudo bem?', hello: 'Olá!', placeholder: 'Escreva aqui...',
+    keyboard: 'אפשר לכתוב גם בלי סימנים (ã, ç, é): טעות קטנה נסלחת.',
+    learner: 'אני דובר עברית שלומד פורטוגזית ברזילאית. ענה בעברית, בקצרה ובבהירות, בלי טבלאות. כתוב כל מילה פורטוגזית גם בפורטוגזית וגם בתעתיק עברי.',
+    parts: 'וגם לסיומות הפועל ולמילות היחס המחוברות כמו do, na, pelo', why: 'הטיה, זמן, דקדוק או ביטוי קבוע, ואם יש הבדל בין ברזיל לפורטוגל', variety: 'פורטוגזית (ברזילאית)',
+    voiceNote: 'הקורס מלמד פורטוגזית של ברזיל, אז עדיף קול pt-BR.', gtNote: '', alphabetNote: '',
+  },
+};
+const L = () => LANGS[course?.lang] || LANGS.ar;
+const isAr = () => L() === LANGS.ar;
+const stripMarks = (s) => (L().marks ? String(s).replace(L().marks, '') : String(s));
+const hasTarget = (s) => new RegExp(`[${L().script}]`).test(s);
+// normalised form for comparing words: Arabic ignores harakat and hamza spellings, Russian ignores stress marks
+function normT(s) {
+  if (isAr()) return stripHarakat(s).replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[؟?!،,.\-…]/g, '').replace(/\s+/g, ' ').trim();
+  return stripMarks(String(s).normalize('NFC')).toLowerCase().replace(/[?!,.…¿¡«»"“”:;–—]/g, ' ').replace(/\s-\s/g, ' ').replace(/\s+/g, ' ').trim();
+}
+// looser form for typed answers and search: also ё = е, and á = a (ñ and ç stay)
+function foldT(s) {
+  let t = normT(s);
+  if (course?.lang === 'ru') t = t.replace(/ё/g, 'е');
+  if (L().fold) t = t.replace(/ñ/g, '\u0001').replace(/ç/g, '\u0002').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\u0001/g, 'ñ').replace(/\u0002/g, 'ç');
+  return t;
+}
+// wrap runs of target-language text inside Hebrew prose so they get the right font and direction
+function wrapTarget(text) {
+  text = String(text);
+  const sc = L().script;
+  const re = new RegExp(`[${sc}][${sc}\\u0300-\\u036f\\u064B-\\u0652'’\\s-]*[${sc}\\u0300-\\u036f\\u064B-\\u0652]|[${sc}]`, 'g');
+  let out = '', last = 0;
+  for (const m of text.matchAll(re)) {
+    out += esc(text.slice(last, m.index)) + `<span class="ar">${esc(m[0])}</span>`;
+    last = m.index + m[0].length;
+  }
+  return out + esc(text.slice(last));
+}
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or blocked */ } },
@@ -48,8 +116,8 @@ function letterForms(ch) {
 // split an Arabic word into tiles: base letter + its diacritics
 function graphemes(s) {
   const out = [];
-  for (const c of s.replace(/ـ/g, '')) {
-    if (/[ً-ٰٟ]/.test(c) && out.length) out[out.length - 1] += c;
+  for (const c of s.normalize('NFC').replace(/ـ/g, '')) {
+    if (/[ً-ٰٟ̀-ͯ]/.test(c) && out.length) out[out.length - 1] += c;
     else out.push(c);
   }
   return out;
@@ -62,6 +130,10 @@ const Speech = {
     if (!('speechSynthesis' in window)) return;
     const load = () => {
       this.voices = speechSynthesis.getVoices().filter((v) => v.lang && v.lang.toLowerCase().startsWith(course?.lang || 'ar'));
+      // prefer the course's own variety (pt-BR, es-ES...) when several are installed
+      const pref = L().sr.toLowerCase();
+      const isPref = (v) => v.lang.toLowerCase().replace('_', '-') === pref;
+      this.voices.sort((a, b) => isPref(b) - isPref(a));
     };
     load();
     speechSynthesis.onvoiceschanged = load;
@@ -87,10 +159,10 @@ const Speech = {
     setTimeout(() => { if (token === this.token) this.speak(text); }, ms);
   },
   utter(text, opts) {
-    const u = new SpeechSynthesisUtterance(text);
+    const u = new SpeechSynthesisUtterance(L().speakClean ? stripMarks(text) : text);
     const v = this.voice();
     if (v) u.voice = v;
-    u.lang = v?.lang || 'ar';
+    u.lang = v?.lang || L().sr;
     u.rate = (opts.rate || 1) * settings.rate;
     u.onend = () => opts.onend?.();
     u.onerror = () => opts.onend?.();
@@ -98,7 +170,8 @@ const Speech = {
   },
   stop() { this.token++; if ('speechSynthesis' in window) speechSynthesis.cancel(); },
 };
-const spokenText = (e) => (e.kind === 'letter' ? (LETTER_NAMES[e.ar] || e.ar) : e.ar);
+// a letter entry is spoken as its name (Arabic) or as the letter itself ("Бб" → "б")
+const spokenText = (e) => (e.kind === 'letter' ? (LETTER_NAMES[e.ar] || (isAr() ? e.ar : [...e.ar].pop())) : e.ar);
 const speakEntry = (e, opts) => Speech.speak(spokenText(e), opts);
 
 // online-only: pronunciation check with the browser's speech recognition
@@ -114,7 +187,7 @@ function listenOnce(lang) {
   });
 }
 function similarity(a, b) {
-  a = normAr(a).replace(/\s/g, ''); b = normAr(b).replace(/\s/g, '');
+  a = foldT(a).replace(/\s/g, ''); b = foldT(b).replace(/\s/g, '');
   if (!a || !b) return 0;
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
   for (let j = 1; j <= b.length; j++) d[0][j] = j;
@@ -201,8 +274,10 @@ const lessonKnownPct = (l) => {
 };
 
 // ---------- rendering helpers ----------
-const arText = (s) => (settings.harakat ? s : stripHarakat(s));
-const arSpan = (s, cls = '') => `<span class="ar ${cls}" lang="ar">${esc(arText(s))}</span>`;
+// target-language text: shown with or without harakat / stress marks, in the course language's font and direction
+const arText = (s) => (settings.harakat ? s : stripMarks(s));
+const langAttr = () => `lang="${esc(course?.lang || 'ar')}"`;
+const arSpan = (s, cls = '') => `<span class="ar ${cls}" ${langAttr()}>${esc(arText(s))}</span>`;
 const playBtn = (id, cls = '') => `<button class="play ${cls}" data-play="${esc(id)}" aria-label="השמע">🔊</button>`;
 const trLine = (e) => (settings.showTr && e.tr ? `<div class="tr">${esc(e.tr)}</div>` : '');
 function setHeader(title, back) {
@@ -229,12 +304,12 @@ const explainBtn = (e) => (isOnline() ? `<button class="btn ghost mini-btn" data
 function renderTable(rows) {
   if (!rows?.length) return '';
   const [head, ...body] = rows;
-  const cell = (c) => (/[؀-ۿ]/.test(c) ? arSpan(c) : esc(c));
+  const cell = (c) => (hasTarget(c) ? arSpan(c) : wrapTarget(c));
   return `<table class="grid"><tr>${head.map((h) => `<th>${cell(h)}</th>`).join('')}</tr>${
     body.map((r) => `<tr>${r.map((c) => `<td>${cell(c)}</td>`).join('')}</tr>`).join('')}</table>`;
 }
 function renderIntro(l) {
-  const intro = (l.intro || []).map((p) => `<p>${esc(p).replace(/([؀-ۿ][؀-ۿً-ْ\s]*[؀-ۿً-ْ])/g, '<span class="ar">$1</span>')}</p>`).join('');
+  const intro = (l.intro || []).map((p) => `<p>${wrapTarget(p)}</p>`).join('');
   if (!intro && !l.table) return '';
   return `<div class="card intro">${intro}${renderTable(l.table)}</div>`;
 }
@@ -293,7 +368,7 @@ function viewLesson(id) {
     ${l.entries.some((e) => e.kind !== 'line') ? `<a class="btn secondary" href="#/quiz/${l.id}/listen">👂 הקשבה</a>` : ''}
     ${sentencesFor(l).length ? `<a class="btn secondary" href="#/quiz/${l.id}/sent">🧩 בניית משפטים</a><a class="btn secondary" href="#/quiz/${l.id}/write">⌨️ כתיבת משפט שלם</a>` : ''}
     ${l.cat === 'conj' && tensesUpTo(l).length ? `<a class="btn secondary" href="#/quiz/conj/${l.id}">🔁 הטיות פעלים</a>` : ''}
-    ${['adj', 'feel'].includes(l.cat) && (course.adjs || []).length ? `<a class="btn secondary" href="#/quiz/conj/t:adj">🔁 תארים: זכר/נקבה/רבים</a>` : ''}
+    ${['adj', 'feel'].includes(l.cat) && (course.adjs || []).length ? `<a class="btn secondary" href="#/quiz/conj/t:adj">🔁 ${esc(adjTitle())}</a>` : ''}
   </div></details>`;
   if (isDialogue) {
     html += `<div class="card"><div class="row" style="margin-bottom:10px"><button class="btn secondary" id="playAll">▶ השמע את כל השיחה</button>
@@ -384,7 +459,7 @@ function renderOnlineExtras(e, el) {
   const parts = [];
   if (SR && e.kind !== 'letter') parts.push(`<button class="btn secondary" id="srBtn">🎤 בדיקת הגייה</button>`);
   if (e.kind !== 'letter') parts.push(`<button class="btn ghost" data-explain="${esc(e.id)}">✨ הסבר עם Claude</button>`);
-  parts.push(`<a class="btn ghost" target="_blank" rel="noopener" href="https://translate.google.com/?sl=ar&tl=iw&op=translate&text=${encodeURIComponent(e.ar)}">🌐 Google Translate</a>`);
+  parts.push(`<a class="btn ghost" target="_blank" rel="noopener" href="https://translate.google.com/?sl=${L().gt}&tl=iw&op=translate&text=${encodeURIComponent(stripMarks(e.ar))}">🌐 Google Translate</a>`);
   el.innerHTML = `<div class="card"><div class="small muted" style="margin-bottom:6px">כלים שעובדים רק עם אינטרנט</div><div class="btns">${parts.join('')}</div><div id="srOut" class="small" style="margin-top:8px"></div></div>`;
   bindPlay(el);
   const b = document.getElementById('srBtn');
@@ -392,7 +467,7 @@ function renderOnlineExtras(e, el) {
     const out = document.getElementById('srOut');
     out.textContent = 'מקשיב... תגיד/י את המילה';
     try {
-      const alts = await listenOnce('ar-JO');
+      const alts = await listenOnce(L().sr);
       if (!alts.length) { out.textContent = 'לא שמעתי כלום, נסה שוב.'; return; }
       const best = Math.max(...alts.map((a) => similarity(a, e.ar)));
       const pct = Math.round(best * 100);
@@ -402,13 +477,13 @@ function renderOnlineExtras(e, el) {
 }
 
 // ---- trace (handwriting practice) ----
-const traceHtml = (text) => `<div class="trace-wrap"><div class="ghost ar">${esc(stripHarakat(text))}</div><canvas></canvas></div>
+const traceHtml = (text) => `<div class="trace-wrap"><div class="ghost ar">${esc(stripMarks(text))}</div><canvas></canvas></div>
   <div class="btns" style="margin-top:8px"><button class="btn ghost" data-clear>🧽 נקה</button><button class="btn ghost" data-toggle-ghost>👁 הצג/הסתר דוגמה</button></div>`;
 function bindTrace() {
   $app.querySelectorAll('.trace-wrap').forEach((wrap) => {
     const cv = wrap.querySelector('canvas');
     const ghost = wrap.querySelector('.ghost');
-    const len = [...stripHarakat(ghost.textContent)].length;
+    const len = [...stripMarks(ghost.textContent)].length;
     ghost.style.fontSize = Math.max(50, Math.min(160, 520 / Math.max(1, len))) + 'px';
     const ctx = cv.getContext('2d');
     const fit = () => { const r = wrap.getBoundingClientRect(); if (!r.width) return; cv.width = r.width * devicePixelRatio; cv.height = r.height * devicePixelRatio; ctx.scale(devicePixelRatio, devicePixelRatio); ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--brand'); };
@@ -428,10 +503,10 @@ function bindTrace() {
 // ---------- quiz ----------
 function canBuild(e) {
   if (e.kind !== 'word' && e.kind !== 'mark') return false;
-  const clean = e.ar.replace(/[؟?!.،]/g, '').trim();
+  const clean = e.ar.replace(/[؟?!.،¿¡,]/g, '').trim();
   if (/\s|\//.test(clean) || /\.\.\./.test(e.ar) || /\d|[٠-٩]/.test(clean)) return false;
   const g = graphemes(clean);
-  return g.length >= 2 && g.length <= 8;
+  return g.length >= 2 && g.length <= (isAr() ? 8 : 10);
 }
 function distractorPool(e) {
   const same = (x) => x.kind === e.kind || (e.kind !== 'letter' && x.kind !== 'letter');
@@ -455,7 +530,7 @@ function choicesFor(e, field, n = 4) {
   return shuffle(out);
 }
 // ---- sentence building ----
-const sentWords = (ar) => ar.replace(/[؟?!.،,…:]/g, ' ').split(/\s+/).filter(Boolean);
+const sentWords = (ar) => ar.replace(/[؟?!.،,…:;¿¡«»"“”]/g, ' ').replace(/\s[–—-]\s/g, ' ').split(/\s+/).filter(Boolean);
 function canSentence(e) {
   if (e.kind !== 'word' && e.kind !== 'line') return false;
   if (/\/|\d|[٠-٩]/.test(e.ar)) return false;
@@ -470,7 +545,9 @@ function sentencePool() {
 }
 
 // ---- verb conjugation drills (paradigms from course.verbs, unlocked by course.tenses) ----
-const PERSONS = [['אני', 'أنا'], ['אתה', 'إنتَ'], ['את', 'إنتِ'], ['הוא', 'هو'], ['היא', 'هي'], ['אנחנו', 'إحنا'], ['אתם', 'إنتو'], ['הם', 'هُمّ']];
+// Hebrew label + target pronoun, one per cell of a verb row. Arabic default; other courses set course.persons.
+const AR_PERSONS = [['אני', 'أنا'], ['אתה', 'إنتَ'], ['את', 'إنتِ'], ['הוא', 'هو'], ['היא', 'هي'], ['אנחנו', 'إحنا'], ['אתם', 'إنتو'], ['הם', 'هُمّ']];
+let PERSONS = AR_PERSONS;
 // tenses taught up to a lesson, or (no lesson) in lessons the learner has opened
 function tensesUpTo(lesson) {
   return (course.tenses || []).map((t) => ({ ...t, l: LESSONS.find((x) => x.id === t.lesson) }))
@@ -495,8 +572,15 @@ function conjQuestions(tenses, n) {
   return qs;
 }
 // ---- adjective drills: masculine / feminine / plural (course.adjs) ----
-const ADJ_FORM = ['זכר', 'נקבה', 'רבים'];
-const ADJ_SUBJ = { 1: 0, 2: 1, 3: 0, 4: 1, 5: 2, 6: 2, 7: 2 }; // person index -> form (אני can be either, so it is skipped)
+const AR_ADJ_SUBJ = { 1: 0, 2: 1, 3: 0, 4: 1, 5: 2, 6: 2, 7: 2 }; // person index -> form (אני can be either, so it is skipped)
+let ADJ_FORM = ['זכר', 'נקבה', 'רבים'];
+let ADJ_SUBJ = AR_ADJ_SUBJ;
+const adjTitle = () => 'תארים: ' + ADJ_FORM.join(' / ');
+function setGrammar() {
+  PERSONS = course.persons || AR_PERSONS;
+  ADJ_FORM = course.adjForms || ['זכר', 'נקבה', 'רבים'];
+  ADJ_SUBJ = course.adjSubj ? Object.fromEntries(course.adjSubj.map((f, p) => [p, f]).filter(([, f]) => f !== null)) : AR_ADJ_SUBJ;
+}
 function adjEntry(a, p) {
   const f = ADJ_SUBJ[p];
   const [ar, tr] = a.forms[f];
@@ -513,8 +597,8 @@ function adjQuestions(n, adjs = course.adjs || []) {
 }
 // adjectives whose forms appear in a lesson's words
 function lessonAdjs(l) {
-  const words = new Set(l.entries.flatMap((e) => sentWords(e.ar).map(normAr)));
-  return (course.adjs || []).filter((a) => a.forms.some(([ar]) => words.has(normAr(ar))));
+  const words = new Set(l.entries.flatMap((e) => sentWords(e.ar).map(normT)));
+  return (course.adjs || []).filter((a) => a.forms.some(([ar]) => words.has(normT(ar))));
 }
 
 // ---- daily practice of mistakes: every wrong answer waits here until it is answered right in the daily drill ----
@@ -550,20 +634,29 @@ function clozeWords() {
   if (CLOZE_WORDS) return CLOZE_WORDS;
   CLOZE_WORDS = new Map();
   for (const v of course.verbs || []) for (const tid of Object.keys(v.forms)) {
-    v.forms[tid].forEach(([ar], p) => { if (!ar.includes(' ') && !CLOZE_WORDS.has(normAr(ar))) CLOZE_WORDS.set(normAr(ar), { v, tid, p }); });
+    v.forms[tid].forEach(([ar], p) => { if (!ar.includes(' ') && !CLOZE_WORDS.has(normT(ar))) CLOZE_WORDS.set(normT(ar), { v, tid, p }); });
   }
-  const bidd = ['بِدّي', 'بِدَّك', 'بِدِّك', 'بِدُّه', 'بِدّها', 'بِدّنا', 'بِدّكُم', 'بِدّهُم'];
-  for (const b of bidd) CLOZE_WORDS.set(normAr(b), { list: bidd });
+  if (isAr()) {
+    const bidd = ['بِدّي', 'بِدَّك', 'بِدِّك', 'بِدُّه', 'بِدّها', 'بِدّنا', 'بِدّكُم', 'بِدّهُم'];
+    for (const b of bidd) CLOZE_WORDS.set(normT(b), { list: bidd });
+  }
   for (const a of course.adjs || []) {
     const list = a.forms.map(([ar]) => ar);
-    for (const w of list) if (!CLOZE_WORDS.has(normAr(w))) CLOZE_WORDS.set(normAr(w), { list });
+    for (const w of list) if (!CLOZE_WORDS.has(normT(w))) CLOZE_WORDS.set(normT(w), { list });
+  }
+  if (!isAr()) {
+    // a form that is also another kind of word (Spanish "como" = I eat / like) is not blanked out
+    for (const e of ENTRY.values()) {
+      if (e.kind === 'word' && !/\s/.test(e.ar.trim()) && !['verb', 'conj', 'adj', 'feel'].includes(e.cat)) CLOZE_WORDS.delete(normT(e.ar));
+    }
+    return CLOZE_WORDS;
   }
   for (const e of ENTRY.values()) {
-    if (e.kind !== 'word' || /\s/.test(e.ar.trim()) || CLOZE_WORDS.has(normAr(e.ar))) continue;
+    if (e.kind !== 'word' || /\s/.test(e.ar.trim()) || CLOZE_WORDS.has(normT(e.ar))) continue;
     const w = stripHarakat(e.ar).replace(/[؟?!.،]/g, '');
-    const elative = /^ا[^ا]{3}$/.test(normAr(w)); // أكبَر, أحلى... don't inflect
-    if (['adj', 'feel'].includes(e.cat) && w.length >= 3 && !elative && !['كتير', 'شوي', 'شويه'].includes(normAr(w))) CLOZE_WORDS.set(normAr(w), { kind: 'adj' });
-    else if (['verb', 'conj'].includes(e.cat) && /^ب/.test(w) && w.length >= 4 && !/אות|אתכם/.test(e.he)) CLOZE_WORDS.set(normAr(w), { kind: 'verb' }); // not verb+object (بَحِبَّك)
+    const elative = /^ا[^ا]{3}$/.test(normT(w)); // أكبَر, أحلى... don't inflect
+    if (['adj', 'feel'].includes(e.cat) && w.length >= 3 && !elative && !['كتير', 'شوي', 'شويه'].includes(normT(w))) CLOZE_WORDS.set(normT(w), { kind: 'adj' });
+    else if (['verb', 'conj'].includes(e.cat) && /^ب/.test(w) && w.length >= 4 && !/אות|אתכם/.test(e.he)) CLOZE_WORDS.set(normT(w), { kind: 'verb' }); // not verb+object (بَحِبَّك)
   }
   return CLOZE_WORDS;
 }
@@ -585,14 +678,14 @@ function inflections(word, kind) {
     const stem = w.slice(0, w.length - sf.length);
     for (const b of ['', 'ة', 'ين', 'ات']) out.add(stem + b);
   }
-  return [...out].filter((x) => normAr(x) !== normAr(w));
+  return [...out].filter((x) => normT(x) !== normT(w));
 }
 function clozeSlots(e) {
   if (e._cloze === undefined) {
     const idx = clozeWords();
     // past forms (نام, شاف...) look like other words, so only blank them in the past-tense unit
     const fits = (info) => !info || info.tid !== 'past' || LESSONS.find((l) => l.id === course.tenses.find((t) => t.id === 'past')?.lesson)?.unit === e.lesson.unit;
-    e._cloze = canSentence(e) ? sentWords(e.ar).map((w, i) => (idx.has(normAr(w)) && fits(idx.get(normAr(w))) ? i : -1)).filter((i) => i >= 0) : [];
+    e._cloze = canSentence(e) ? sentWords(e.ar).map((w, i) => (idx.has(normT(w)) && fits(idx.get(normT(w))) ? i : -1)).filter((i) => i >= 0) : [];
   }
   return e._cloze;
 }
@@ -600,7 +693,7 @@ const canCloze = (e) => clozeSlots(e).length > 0;
 function makeCloze(e) {
   const words = sentWords(e.ar);
   const i = pick(clozeSlots(e));
-  const info = clozeWords().get(normAr(words[i]));
+  const info = clozeWords().get(normT(words[i]));
   let correct = words[i], others;
   if (info.v) {
     others = info.v.forms[info.tid].map((f) => f[0]);
@@ -611,7 +704,7 @@ function makeCloze(e) {
     others = inflections(correct, info.kind);
   }
   const options = [correct];
-  for (const o of shuffle(others)) if (options.length < 4 && !options.some((x) => normAr(x) === normAr(o))) options.push(o);
+  for (const o of shuffle(others)) if (options.length < 4 && !options.some((x) => normT(x) === normT(o))) options.push(o);
   return { words, i, correct, options: shuffle(options) };
 }
 const LEVEL_TYPES = { easy: ['ar2he', 'listen', 'letterName'], mid: ['he2ar', 'listenAr', 'letterPick', 'letterForm', 'next'], build: ['build'] };
@@ -629,9 +722,9 @@ function questionTypes(e) {
 function sentencesFor(l) {
   const own = l.entries.filter(canSentence);
   if (own.length >= 3) return own;
-  const words = new Set(l.entries.filter((e) => e.kind === 'word').map((e) => normAr(e.ar)));
+  const words = new Set(l.entries.filter((e) => e.kind === 'word').map((e) => normT(e.ar)));
   const seenKeys = new Set(own.map((e) => e.id));
-  const more = LESSONS.flatMap((x) => x.entries).filter((x) => !seenKeys.has(x.id) && canSentence(x) && sentWords(x.ar).some((w) => words.has(normAr(w))) && seenKeys.add(x.id));
+  const more = LESSONS.flatMap((x) => x.entries).filter((x) => !seenKeys.has(x.id) && canSentence(x) && sentWords(x.ar).some((w) => words.has(normT(w))) && seenKeys.add(x.id));
   const unit = l.unit.lessons.flatMap((x) => x.entries).filter((x) => !seenKeys.has(x.id) && canSentence(x));
   return [...own, ...shuffle(more), ...shuffle(unit)].slice(0, 12);
 }
@@ -768,7 +861,7 @@ function viewQuiz(id, mode) {
 
 function viewConjPicker() {
   setHeader('תרגול הטיות', '#/review'); setTab('review');
-  const all = [...(course.tenses || []), ...((course.adjs || []).length ? [{ id: 'adj', title: 'תארים: זכר / נקבה / רבים' }] : [])];
+  const all = [...(course.tenses || []), ...((course.adjs || []).length ? [{ id: 'adj', title: adjTitle() }] : [])];
   const learned = tensesUpTo().map((t) => t.id);
   let chosen = new Set(store.get('lingo:conjTenses', null) || [...learned, ...all.filter((t) => t.id === 'adj').map((t) => t.id)]);
   const render = () => {
@@ -796,7 +889,7 @@ function renderQuestion(q, qi, total, record, next) {
       prompt = `<div class="q">מה הפירוש?</div><div class="big-ar">${arSpan(e.ar)}</div>${playBtn(e.id)}${trLine(e)}`;
       label = (x) => x.he; choices = choicesFor(e, label); autoplay = true; break;
     case 'he2ar':
-      prompt = `<div class="q">איך אומרים בערבית?</div><div class="he-big">${esc(e.he)}</div>`;
+      prompt = `<div class="q">איך אומרים ${L().in}?</div><div class="he-big">${esc(e.he)}</div>`;
       label = (x) => x.ar; choices = choicesFor(e, label); choiceAr = true; break;
     case 'read':
       prompt = `<div class="q">קריאה: איך קוראים את זה?</div><div class="big-ar">${arSpan(e.ar)}</div>`;
@@ -858,14 +951,14 @@ function renderQuestion(q, qi, total, record, next) {
     }
     case 'adjForm': {
       choices = ADJ_FORM.map((t, f) => ({ t, f })).filter((c) => c.f === e.f || e.adj.forms[c.f][0] !== e.ar);
-      prompt = `<div class="q">זכר, נקבה או רבים?</div><div class="big-ar">${arSpan(e.ar)}</div>${playBtn(e.id)}<div class="muted small">${esc(e.adj.he)}</div>`;
+      prompt = `<div class="q">איזו צורה? ${esc(ADJ_FORM.join(' / '))}</div><div class="big-ar">${arSpan(e.ar)}</div>${playBtn(e.id)}<div class="muted small">${esc(e.adj.he)}</div>`;
       label = (c) => c.t; isRight = (c) => c.f === e.f; autoplay = true; break;
     }
     case 'cloze': {
       const c = q.cloze || (q.cloze = makeCloze(e));
       const shown = c.words.map((w, i) => (i === c.i ? '<span class="blank">______</span>' : esc(arText(w)))).join(' ');
       prompt = `<div class="q">איזו צורה מתאימה למשפט?</div><div style="font-size:19px;font-weight:600">${esc(e.he)}</div>
-        <div class="mid-ar ar" lang="ar" style="margin-top:6px">${shown}</div>`;
+        <div class="mid-ar ar" ${langAttr()} style="margin-top:6px">${shown}</div>`;
       choices = c.options; label = (x) => x; choiceAr = true; isRight = (x) => x === c.correct; break;
     }
     case 'type': return renderType(q, top, record, next);
@@ -873,7 +966,7 @@ function renderQuestion(q, qi, total, record, next) {
     case 'sent': return renderSentence(q, top, record, next);
   }
   $app.innerHTML = `${top}<div class="card"><div class="prompt">${prompt}</div>
-    <div class="choices">${choices.map((c, i) => `<button class="choice ${choiceAr ? 'ar' : ''}" data-i="${i}" ${choiceAr ? 'lang="ar"' : ''}>${esc(choiceAr ? arText(label(c)) : label(c))}</button>`).join('')}</div>
+    <div class="choices">${choices.map((c, i) => `<button class="choice ${choiceAr ? 'ar' : ''}" data-i="${i}" ${choiceAr ? langAttr() : ''}>${esc(choiceAr ? arText(label(c)) : label(c))}</button>`).join('')}</div>
     <div id="fb"></div></div>`;
   bindPlay();
   if (autoplay && settings.autoplay) Speech.later(spokenText(e), 200); else Speech.stop();
@@ -917,15 +1010,15 @@ function showFeedback(e, ok, next, speakNow) {
 }
 function renderBuild(q, top, record, next) {
   const { e } = q;
-  const target = graphemes(e.ar.replace(/[؟?!.،]/g, '').trim());
-  const letters = 'ابتثجحخدذرزسشصضطظعغفقكلمنهوي';
-  const extra = shuffle([...letters].filter((c) => !target.some((t) => t.startsWith(c)))).slice(0, Math.min(3, Math.max(1, 9 - target.length)));
+  const target = graphemes(e.ar.replace(/[؟?!.،¿¡,]/g, '').trim());
+  const letters = L().alphabet;
+  const extra = shuffle([...letters].filter((c) => !target.some((t) => stripMarks(t).toLowerCase().startsWith(c)))).slice(0, Math.min(3, Math.max(1, (isAr() ? 9 : 11) - target.length)));
   const tiles = shuffle([...target, ...extra].map((t, i) => ({ t, i })));
   const chosen = [];
-  $app.innerHTML = `${top}<div class="card"><div class="prompt"><div class="q">כתוב/י בערבית (לחץ על האותיות לפי הסדר)</div>
+  $app.innerHTML = `${top}<div class="card"><div class="prompt"><div class="q">כתוב/י ${L().in} (לחץ על האותיות לפי הסדר)</div>
     <div class="he-big">${esc(e.he)}</div>${hintTr(e.tr)}</div>
-    <div class="build-answer ar" id="ans" lang="ar">&nbsp;</div>
-    <div class="tiles">${tiles.map((x, k) => `<button class="tile ar" data-k="${k}" lang="ar">${esc(arText(x.t))}</button>`).join('')}</div>
+    <div class="build-answer ar" id="ans" ${langAttr()}>&nbsp;</div>
+    <div class="tiles">${tiles.map((x, k) => `<button class="tile ar" data-k="${k}" ${langAttr()}>${esc(arText(x.t))}</button>`).join('')}</div>
     <div class="btns" style="margin-top:12px"><button class="btn ghost" id="undo">⌫ מחק</button><button class="btn" id="check" disabled>בדיקה</button></div>
     <div id="fb"></div></div>`;
   bindPlay();
@@ -939,7 +1032,7 @@ function renderBuild(q, top, record, next) {
   $app.querySelectorAll('.tile').forEach((b) => (b.onclick = () => { if (!chosen.includes(+b.dataset.k)) { chosen.push(+b.dataset.k); refresh(); } }));
   document.getElementById('undo').onclick = () => { chosen.pop(); refresh(); };
   checkBtn.onclick = () => {
-    const ok = normAr(chosen.map((k) => tiles[k].t).join('')) === normAr(target.join(''));
+    const ok = normT(chosen.map((k) => tiles[k].t).join('')) === normT(target.join(''));
     $app.querySelectorAll('.tile, #undo, #check').forEach((b) => (b.disabled = true));
     ans.style.borderColor = ok ? 'var(--good)' : 'var(--bad)';
     if (ENTRY.has(e.id)) grade(e.id, ok);
@@ -948,13 +1041,13 @@ function renderBuild(q, top, record, next) {
   };
 }
 
-// hardest step: write the whole sentence (Arabic keyboard); small typos are forgiven
+// hardest step: write the whole sentence (target-language keyboard); small typos are forgiven
 function renderType(q, top, record, next) {
   const { e } = q;
-  $app.innerHTML = `${top}<div class="card"><div class="prompt"><div class="q">כתוב/י את המשפט בערבית</div>
+  $app.innerHTML = `${top}<div class="card"><div class="prompt"><div class="q">כתוב/י את המשפט ${L().in}</div>
     <div class="he-big">${esc(e.he)}</div>${hintTr(e.tr)}</div>
-    <textarea id="typed" class="ar type-box" lang="ar" dir="rtl" rows="2" placeholder="اكتب هنا..." autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
-    <p class="small muted" style="margin:4px 0 10px">צריך מקלדת ערבית בטלפון (הגדרות ← מקלדת ← הוספת מקלדת ← ערבית). אין צורך בניקוד.</p>
+    <textarea id="typed" class="ar type-box" ${langAttr()} dir="${L().dir}" rows="2" placeholder="${esc(L().placeholder)}" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <p class="small muted" style="margin:4px 0 10px">${esc(L().keyboard)}</p>
     <button class="btn block" id="check" disabled>בדיקה</button>
     <div id="fb"></div></div>`;
   const box = document.getElementById('typed');
@@ -976,7 +1069,7 @@ function renderType(q, top, record, next) {
 function renderSentence(q, top, record, next) {
   const { e } = q;
   const target = sentWords(e.ar);
-  const tset = new Set(target.map(normAr));
+  const tset = new Set(target.map(normT));
   const want = target.length <= 5 ? 3 : 2;
   const extras = [];
   for (const pool of distractorPool(e)) {
@@ -984,23 +1077,23 @@ function renderSentence(q, top, record, next) {
       if (extras.length >= want) break;
       if (x.kind !== 'word' && x.kind !== 'line') continue;
       const w = pick(sentWords(x.ar));
-      if (w && !tset.has(normAr(w)) && !extras.some((y) => normAr(y) === normAr(w))) extras.push(w);
+      if (w && !tset.has(normT(w)) && !extras.some((y) => normT(y) === normT(w))) extras.push(w);
     }
     if (extras.length >= want) break;
   }
   const tiles = shuffle([...target, ...extras]);
   const chosen = [];
-  $app.innerHTML = `${top}<div class="card"><div class="prompt"><div class="q">בנה/י את המשפט בערבית (לחץ על המילים לפי הסדר)</div>
+  $app.innerHTML = `${top}<div class="card"><div class="prompt"><div class="q">בנה/י את המשפט ${L().in} (לחץ על המילים לפי הסדר)</div>
     <div class="he-big">${esc(e.he)}</div>${hintTr(e.tr)}</div>
     <div class="sent-answer" id="ans"></div>
-    <div class="tiles">${tiles.map((t, k) => `<button class="tile word-tile ar" data-k="${k}" lang="ar">${esc(arText(t))}</button>`).join('')}</div>
+    <div class="tiles">${tiles.map((t, k) => `<button class="tile word-tile ar" data-k="${k}" ${langAttr()}>${esc(arText(t))}</button>`).join('')}</div>
     <div class="btns" style="margin-top:12px"><button class="btn ghost" id="undo">⌫ מחק</button><button class="btn" id="check" disabled>בדיקה</button></div>
     <div id="fb"></div></div>`;
   const ans = document.getElementById('ans');
   const checkBtn = document.getElementById('check');
   let done = false;
   const refresh = () => {
-    ans.innerHTML = chosen.map((k, i) => `<button class="tile word-tile ar" data-i="${i}" lang="ar">${esc(arText(tiles[k]))}</button>`).join('');
+    ans.innerHTML = chosen.map((k, i) => `<button class="tile word-tile ar" data-i="${i}" ${langAttr()}>${esc(arText(tiles[k]))}</button>`).join('');
     ans.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => { if (!done) { chosen.splice(+b.dataset.i, 1); refresh(); } }));
     $app.querySelectorAll('.tiles .tile').forEach((b) => b.classList.toggle('used', chosen.includes(+b.dataset.k)));
     checkBtn.disabled = !chosen.length;
@@ -1008,7 +1101,7 @@ function renderSentence(q, top, record, next) {
   $app.querySelectorAll('.tiles .tile').forEach((b) => (b.onclick = () => { if (!chosen.includes(+b.dataset.k)) { chosen.push(+b.dataset.k); refresh(); } }));
   document.getElementById('undo').onclick = () => { chosen.pop(); refresh(); };
   checkBtn.onclick = () => {
-    const ok = normAr(chosen.map((k) => tiles[k]).join(' ')) === normAr(target.join(' '));
+    const ok = normT(chosen.map((k) => tiles[k]).join(' ')) === normT(target.join(' '));
     done = true;
     $app.querySelectorAll('.tile, #undo, #check').forEach((b) => (b.disabled = true));
     ans.style.borderColor = ok ? 'var(--good)' : 'var(--bad)';
@@ -1061,10 +1154,10 @@ function viewWords() {
     const counts = { hard: 0, learning: 0, known: 0, all: all.length };
     all.forEach((e) => { const s = status(e.id); if (counts[s] !== undefined) counts[s]++; });
     let list = filter === 'all' ? all : all.filter((e) => status(e.id) === filter);
-    if (q) { const nq = normAr(q); list = list.filter((e) => e.he.includes(q) || e.tr.includes(q) || (nq && normAr(e.ar).includes(nq))); }
+    if (q) { const nq = foldT(q); list = list.filter((e) => e.he.includes(q) || e.tr.includes(q) || (nq && foldT(e.ar).includes(nq))); }
     const seg = (k, t) => `<button data-f="${k}" class="${filter === k ? 'on' : ''}">${t} (${counts[k]})</button>`;
     $app.innerHTML = `<div class="seg">${seg('hard', '😬 לא יודע')}${seg('learning', '📚 בלמידה')}${seg('known', '✅ יודע')}${seg('all', 'הכל')}</div>
-      <input type="search" id="q" placeholder="חיפוש בעברית או בערבית" value="${esc(q)}">
+      <input type="search" id="q" placeholder="חיפוש בעברית או ${L().in}" value="${esc(q)}">
       ${list.length ? `<div class="card">${list.slice(0, 300).map((e) => `${entryRow(e)}
         <div class="btns small" style="margin:-4px 0 8px">${status(e.id) === 'known'
           ? `<button class="btn ghost" style="min-height:34px;padding:4px 10px" data-unknown="${esc(e.id)}">↺ עוד לא יודע</button>`
@@ -1086,7 +1179,7 @@ function dictEntries(catId) {
   const seenKeys = new Set();
   return [...ENTRY.values()].filter((e) => {
     if (e.kind !== 'word' || (catId && e.cat !== catId)) return false;
-    const k = normAr(e.ar) + '|' + e.he;
+    const k = normT(e.ar) + '|' + e.he;
     if (seenKeys.has(k)) return false;
     seenKeys.add(k); return true;
   });
@@ -1102,7 +1195,7 @@ function viewDict(catId) {
     $app.innerHTML = `${tables.map((l) => `<details class="card" open><summary><b>${esc(l.title)}</b></summary><div style="margin-top:10px">${renderTable(l.table)}</div></details>`).join('')}
       <a class="btn block" style="margin-bottom:12px" href="#/quiz/dict/${cat.id}">✏️ לתרגל את הנושא (${list.length} מילים)</a>
       ${cat.id === 'conj' ? `<a class="btn secondary block" style="margin-bottom:12px" href="#/quiz/conj">🔁 תרגול בחירת הטיה נכונה</a>` : ''}
-      ${['adj', 'feel'].includes(cat.id) && (course.adjs || []).length ? `<a class="btn secondary block" style="margin-bottom:12px" href="#/quiz/conj/t:adj">🔁 תרגול תארים: זכר/נקבה/רבים</a>` : ''}
+      ${['adj', 'feel'].includes(cat.id) && (course.adjs || []).length ? `<a class="btn secondary block" style="margin-bottom:12px" href="#/quiz/conj/t:adj">🔁 תרגול ${esc(adjTitle())}</a>` : ''}
       <div class="card">${list.map((e) => entryRow(e)).join('')}</div>`;
     bindPlay();
     return;
@@ -1112,8 +1205,8 @@ function viewDict(catId) {
   const render = () => {
     let body;
     if (q) {
-      const nq = normAr(q);
-      const hits = dictEntries().filter((e) => e.he.includes(q) || e.tr.includes(q) || (nq && normAr(e.ar).includes(nq))).slice(0, 200);
+      const nq = foldT(q);
+      const hits = dictEntries().filter((e) => e.he.includes(q) || e.tr.includes(q) || (nq && foldT(e.ar).includes(nq))).slice(0, 200);
       const catOf = Object.fromEntries(cats.map((c) => [c.id, c]));
       body = hits.length ? `<div class="card">${hits.map((e) => entryRow(e).replace('<div class="grow">', `<div class="grow"><div><span class="tag">${esc(catOf[e.cat]?.icon || '')} ${esc(catOf[e.cat]?.title || '')}</span></div>`)).join('')}</div>`
         : '<div class="empty">לא נמצא. נסה מילה אחרת.</div>';
@@ -1123,7 +1216,7 @@ function viewDict(catId) {
         return n ? `<a class="cat" href="#/dict/${c.id}"><span class="ic">${esc(c.icon)}</span><b>${esc(c.title)}</b><small>${n} מילים</small></a>` : '';
       }).join('')}</div>`;
     }
-    $app.innerHTML = `<input type="search" id="q" placeholder="חיפוש בעברית, בערבית או בתעתיק" value="${esc(q)}">${body}`;
+    $app.innerHTML = `<input type="search" id="q" placeholder="חיפוש בעברית, ${L().in} או בתעתיק" value="${esc(q)}">${body}`;
     bindPlay();
     const input = document.getElementById('q');
     input.oninput = () => { q = input.value.trim(); const pos = input.selectionStart; render(); const i2 = document.getElementById('q'); i2.focus(); i2.setSelectionRange(pos, pos); };
@@ -1131,20 +1224,21 @@ function viewDict(catId) {
   render();
 }
 
-// ---------- quick Hebrew → Arabic dictionary (floating button, every screen) ----------
+// ---------- quick Hebrew → target-language dictionary (floating button, every screen) ----------
 const heNorm = (s) => String(s).replace(/[\u0591-\u05C7]/g, '').trim();
 function quickSearch(q) {
-  const hasAr = /[؀-ۿ]/.test(q);
-  const nq = hasAr ? normAr(q) : heNorm(q);
+  const hasAr = hasTarget(q);
+
+  const nq = hasAr ? foldT(q) : heNorm(q);
   const seenKeys = new Set();
   const hits = [];
   for (const e of ENTRY.values()) {
     if (e.kind !== 'word' && e.kind !== 'line') continue;
-    const k = normAr(e.ar) + '|' + e.he;
+    const k = normT(e.ar) + '|' + e.he;
     if (seenKeys.has(k)) continue;
     let sc = 0;
     if (hasAr) {
-      const a = normAr(e.ar);
+      const a = foldT(e.ar);
       sc = a === nq ? 100 : a.split(' ').includes(nq) ? 60 : a.includes(nq) ? 30 : 0;
     } else {
       const he = heNorm(e.he);
@@ -1158,20 +1252,20 @@ function quickSearch(q) {
   return hits.sort((a, b) => b[0] - a[0]).slice(0, 40).map((x) => x[1]);
 }
 function conjTable(v) {
-  const tenses = ['present', 'past', 'future'].filter((t) => v.forms[t]);
+  const tenses = (isAr() ? ['present', 'past', 'future'] : (course.tenses || []).map((t) => t.id)).filter((t) => v.forms[t]);
   const names = Object.fromEntries((course.tenses || []).map((t) => [t.id, t.title]));
   return `<div class="card"><h3>${esc(v.he)} – נטייה</h3><table class="grid conj-table"><tr><th></th>${tenses.map((t) => `<th>${esc(names[t] || t)}</th>`).join('')}</tr>
-    ${PERSONS.map((p, i) => `<tr><td>${esc(p[0])}</td>${tenses.map((t) => `<td data-play="${esc(v.forms[t][i][0])}">${arSpan(v.forms[t][i][0])}<div class="tr small">${esc(v.forms[t][i][1])}</div></td>`).join('')}</tr>`).join('')}
+    ${PERSONS.map((p, i) => `<tr><td>${esc(p[0])}${isAr() ? '' : ` ${arSpan(p[1])}`}</td>${tenses.map((t) => `<td data-play="${esc(v.forms[t][i][0])}">${arSpan(v.forms[t][i][0])}<div class="tr small">${esc(v.forms[t][i][1])}</div></td>`).join('')}</tr>`).join('')}
     </table><div class="small muted">לחיצה על מילה משמיעה אותה</div></div>`;
 }
 function adjTable(a) {
-  return `<div class="card"><h3>${esc(a.he)} – זכר, נקבה ורבים</h3><table class="grid conj-table">
+  return `<div class="card"><h3>${esc(a.he)} – ${esc(ADJ_FORM.join(', '))}</h3><table class="grid conj-table">
     ${a.forms.map(([ar, tr], f) => `<tr><td>${ADJ_FORM[f]}</td><td data-play="${esc(ar)}">${arSpan(ar)}<div class="tr small">${esc(tr)}</div></td></tr>`).join('')}</table></div>`;
 }
 function renderQuickDict(q) {
   const out = document.getElementById('qdOut');
   if (!q) {
-    out.innerHTML = `<p class="muted small">כתוב מילה או ביטוי בעברית ותקבל איך אומרים בערבית מדוברת, עם תעתיק והשמעה. אפשר גם לחפש פועל בשם הפועל, למשל "לכתוב", ולראות את כל הנטייה.</p>`;
+    out.innerHTML = `<p class="muted small">כתוב מילה או ביטוי בעברית ותקבל איך אומרים ב${L().variety}, עם תעתיק והשמעה. אפשר גם לחפש פועל בשם הפועל, למשל "לכתוב", ולראות את כל הנטייה.</p>`;
     return;
   }
   const hits = quickSearch(q);
@@ -1182,8 +1276,8 @@ function renderQuickDict(q) {
     ${isOnline() ? `<button class="icon-btn" style="font-size:20px" data-explain="${esc(e.id)}" title="הסבר עם Claude" aria-label="הסבר עם Claude">✨</button>` : ''}</div>`).join('');
   const online = isOnline() ? `<div class="btns" style="margin-top:8px">
       <button class="btn ghost" id="qdClaude">✨ שאל את Claude איך אומרים "${esc(q)}"</button>
-      <a class="btn ghost" target="_blank" rel="noopener" href="https://translate.google.com/?sl=iw&tl=ar&op=translate&text=${encodeURIComponent(q)}">🌐 Google Translate</a></div>
-      <p class="small muted">שים לב: Google מתרגם לערבית ספרותית, לא למדוברת.</p>` : '';
+      <a class="btn ghost" target="_blank" rel="noopener" href="https://translate.google.com/?sl=iw&tl=${L().gt}&op=translate&text=${encodeURIComponent(q)}">🌐 Google Translate</a></div>
+      ${L().gtNote ? `<p class="small muted">${esc(L().gtNote)}</p>` : ''}` : '';
   out.innerHTML = `${verbs.map(conjTable).join('')}${adjs.map(adjTable).join('')}${rows ? `<div class="card">${rows}</div>` : `<div class="empty">לא מצאתי את זה במילון של האפליקציה.${isOnline() ? '' : '<br>עם אינטרנט אפשר לשאול את Claude.'}</div>`}${online}`;
   bindPlay(out);
   const ask = document.getElementById('qdClaude');
@@ -1211,15 +1305,14 @@ function initQuickDict() {
 // Without an API key we open claude.ai with the question filled in; with a key (Settings) the answer shows in the app.
 const CLAUDE_MODEL = 'claude-opus-5-5';
 const ANTHROPIC_SDK_URL = 'https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@0.129.0/+esm';
-const LEARNER = 'אני דובר עברית שלומד ערבית מדוברת (פלסטינית/לבנטינית). ענה בעברית, בקצרה ובבהירות, בלי טבלאות. כתוב כל מילה ערבית גם בכתב ערבי וגם בתעתיק עברי.';
-const explainPrompt = (e) => `${LEARNER}
+const explainPrompt = (e) => `${L().learner}
 הסבר לי את ${e.kind === 'conj' ? 'צורת הפועל' : e.kind === 'adj' ? 'צורת התואר' : 'הביטוי'}: "${e.ar}" (תעתיק: ${e.tr}; פירוש: ${e.he}).
-1. פרק למילים (וגם לתחיליות/סיומות כמו بـ, الـ, ـي, ـك): לכל חלק המשמעות המילולית שלו.
+1. פרק למילים (${L().parts}): לכל חלק המשמעות המילולית שלו.
 2. תרגום מילולי, מילה במילה, של הכל.
-3. למה אומרים את זה ככה: שורש, הטיה, דקדוק או ביטוי קבוע, ואם יש הבדל מהערבית הספרותית.
+3. למה אומרים את זה ככה: ${L().why}.
 4. דוגמה נוספת קצרה לשימוש.`;
-const howToSayPrompt = (q) => `${LEARNER}
-איך אומרים בערבית מדוברת: "${q}"?
+const howToSayPrompt = (q) => `${L().learner}
+איך אומרים ב${L().variety}: "${q}"?
 תן את הדרך הנפוצה ביותר (ואם יש, עוד חלופה אחת), פרק כל ביטוי למילים עם המשמעות המילולית של כל מילה, והסבר בקצרה למה אומרים את זה ככה.`;
 async function askClaude(prompt) {
   const { default: Anthropic } = await import(ANTHROPIC_SDK_URL);
@@ -1235,10 +1328,12 @@ async function askClaude(prompt) {
   if (msg.stop_reason === 'refusal') throw new Error('Claude לא ענה על השאלה הזאת');
   return msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
 }
-const miniMd = (t) => esc(t)
-  .replace(/^#{1,4}\s*(.+)$/gm, '<b>$1</b>')
-  .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
-  .replace(/([؀-ۿ][؀-ۿ\s]*[؀-ۿ]|[؀-ۿ])/g, '<span class="ar">$1</span>');
+const miniMd = (t) => {
+  const html = esc(t).replace(/^#{1,4}\s*(.+)$/gm, '<b>$1</b>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  if (L().fold) return html; // Latin script: wrapping could touch HTML entities, and bidi copes on its own
+  const sc = L().script;
+  return html.replace(new RegExp(`([${sc}][${sc}\\u0300-\\u036f\\u064B-\\u0652\\s]*[${sc}\\u0300-\\u036f\\u064B-\\u0652]|[${sc}])`, 'g'), '<span class="ar">$1</span>');
+};
 function explain(e) { openExplain(explainPrompt(e), e.ar + '|' + e.he); }
 function openExplain(prompt, key) {
   const dlg = document.getElementById('ex');
@@ -1275,7 +1370,7 @@ function openExplain(prompt, key) {
 
 // ---------- letters ----------
 function allLetters() {
-  return [...ENTRY.values()].filter((e) => e.kind === 'letter' && isSingleLetter(e.ar));
+  return [...ENTRY.values()].filter((e) => e.kind === 'letter' && (isAr() ? isSingleLetter(e.ar) : [...e.ar].length <= 2));
 }
 function viewLetters(ch) {
   setTab('letters');
@@ -1297,9 +1392,10 @@ function viewLetters(ch) {
     return;
   }
   setHeader('האלף-בית', null);
-  const order = 'ابتثجحخدذرزسشصضطظعغفقكلمنهويةىء';
-  letters.sort((a, b) => order.indexOf(a.ar) - order.indexOf(b.ar));
-  $app.innerHTML = `<p class="muted small">לחיצה על אות: שמיעה, צורות, ותרגול כתיבה. הסדר הוא סדר האלף-בית הערבי.</p>
+  const order = L().order || L().alphabet;
+  const pos = (e) => order.indexOf(e.ar.toLowerCase().slice(-1));
+  letters.sort((a, b) => pos(a) - pos(b));
+  $app.innerHTML = `<p class="muted small">לחיצה על אות: שמיעה, ${isAr() ? 'צורות, ' : ''}ותרגול כתיבה. ${esc(L().alphabetNote)}</p>
     <div class="letters-grid">${letters.map((e) => `<a class="letter-cell" href="#/letters/${encodeURIComponent(e.ar)}">${arSpan(e.ar)}<small>${esc(e.tr)}</small></a>`).join('')}</div>
     <div class="btns" style="margin-top:14px"><button class="btn secondary" id="lq">✏️ בוחן אותיות</button></div>`;
   document.getElementById('lq').onclick = () => {
@@ -1329,15 +1425,15 @@ function viewSettings() {
   $app.innerHTML = `
   <div class="card"><h3>🔊 קול והגייה</h3>
     ${voices.length ? `<div class="field"><span>קול</span><select id="voice"><option value="">אוטומטי</option>${voices.map((v) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === settings.voiceURI ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})${v.localService ? '' : ' · אונליין'}</option>`).join('')}</select></div>`
-      : `<p class="small" style="color:var(--bad)">לא נמצא קול ערבי במכשיר. ${ios ? 'באייפון: הגדרות ← נגישות ← תוכן מוקרא ← קולות ← ערבית, והורד קול.' : 'באנדרואיד: הגדרות ← נגישות/שפה ← המרת טקסט לדיבור ← Google ← התקנת נתוני קול ← ערבית.'} אחרי ההורדה הקול עובד גם בלי אינטרנט.</p>`}
+      : `<p class="small" style="color:var(--bad)">לא נמצא קול ${isAr() ? 'ערבי' : `ב${L().name}`} במכשיר. ${ios ? `באייפון: הגדרות ← נגישות ← תוכן מוקרא ← קולות ← ${L().name}, והורד קול.` : `באנדרואיד: הגדרות ← נגישות/שפה ← המרת טקסט לדיבור ← Google ← התקנת נתוני קול ← ${L().name}.`} אחרי ההורדה הקול עובד גם בלי אינטרנט.</p>`}
     <div class="field"><span>מהירות</span><input type="range" id="rate" min="0.5" max="1.2" step="0.05" value="${settings.rate}"></div>
     <div class="field"><span>השמעה אוטומטית (כבוי = רק בלחיצה על 🔊)</span><input type="checkbox" class="switch" id="autoplay" ${settings.autoplay ? 'checked' : ''}></div>
-    <button class="btn secondary block" id="testVoice">▶ בדיקת קול: مَرحَبا، كيف حالَك؟</button>
-    <p class="small muted" style="margin:8px 0 0">הקול של הטלפון מבטא ערבית סטנדרטית, אז לפעמים ההגייה תהיה "רשמית" יותר מהמדוברת. התעתיק בעברית מראה את ההגייה המדוברת.</p>
+    <button class="btn secondary block" id="testVoice">▶ בדיקת קול: ${arSpan(L().test)}</button>
+    ${L().voiceNote ? `<p class="small muted" style="margin:8px 0 0">${esc(L().voiceNote)}</p>` : ''}
   </div>
   <div class="card"><h3>📖 תצוגה</h3>
     <div class="field"><span>להציג תעתיק בעברית</span><input type="checkbox" class="switch" id="showTr" ${settings.showTr ? 'checked' : ''}></div>
-    <div class="field"><span>להציג ניקוד (حَرَكات)</span><input type="checkbox" class="switch" id="harakat" ${settings.harakat ? 'checked' : ''}></div>
+    ${L().marks ? `<div class="field"><span>${L().marksLabel}</span><input type="checkbox" class="switch" id="harakat" ${settings.harakat ? 'checked' : ''}></div>` : ''}
     <div class="field"><span>ערכת צבעים</span><select id="theme"><option value="auto">לפי המכשיר</option><option value="light" ${settings.theme === 'light' ? 'selected' : ''}>בהיר</option><option value="dark" ${settings.theme === 'dark' ? 'selected' : ''}>כהה</option></select></div>
   </div>
   <div class="card"><h3>📲 התקנה ועבודה בלי אינטרנט</h3>
@@ -1359,9 +1455,9 @@ function viewSettings() {
   <p class="center small muted">מדברים ${APP_VERSION} · תוכן ${esc(course.id)} גרסה ${course.version}</p>`;
 
   const on = (id, ev, fn) => { const el = document.getElementById(id); if (el) el[ev] = fn; };
-  on('voice', 'onchange', (ev) => { settings.voiceURI = ev.target.value; saveSettings(); Speech.speak('مَرحَبا'); });
-  on('rate', 'onchange', (ev) => { settings.rate = +ev.target.value; saveSettings(); Speech.speak('كيف حالَك؟'); });
-  on('testVoice', 'onclick', () => Speech.speak('مَرحَبا، كيف حالَك؟'));
+  on('voice', 'onchange', (ev) => { settings.voiceURI = ev.target.value; saveSettings(); Speech.speak(L().hello); });
+  on('rate', 'onchange', (ev) => { settings.rate = +ev.target.value; saveSettings(); Speech.speak(L().test); });
+  on('testVoice', 'onclick', () => Speech.speak(L().test));
   for (const k of ['autoplay', 'showTr', 'harakat']) on(k, 'onchange', (ev) => { settings[k] = ev.target.checked; saveSettings(); });
   on('claudeKey', 'onchange', (ev) => { settings.claudeKey = ev.target.value.trim(); saveSettings(); showBanner(settings.claudeKey ? 'המפתח נשמר ✓' : 'המפתח נמחק', null, 2500); });
   on('theme', 'onchange', (ev) => { settings.theme = ev.target.value; saveSettings(); applyTheme(); });
@@ -1400,6 +1496,18 @@ function showBanner(text, action, ms) {
   if (action) document.getElementById('bannerBtn').onclick = action.fn;
   if (ms) setTimeout(() => ($banner.hidden = true), ms);
 }
+// per-language chrome: direction and font of target text, letters tab, page title, search hint
+function applyLang() {
+  document.body.dataset.lang = course.lang;
+  document.title = `מדברים – ${course.title}`;
+  const tab = document.querySelector('.tabs a[data-tab="letters"]');
+  if (tab) {
+    tab.hidden = !LESSONS.some((l) => l.letters?.length);
+    tab.querySelector('span').textContent = L().tab;
+  }
+  const qd = document.getElementById('qdInput');
+  if (qd) qd.placeholder = `כתוב מילה בעברית (או ${L().in})`;
+}
 function updateNet() { $net.textContent = isOnline() ? '' : '✈︎ לא מחובר'; }
 
 function route() {
@@ -1431,7 +1539,7 @@ async function loadCourse(fresh) {
   courseId = meta.id; store.set('lingo:course', courseId);
   const data = await fetchJSON(meta.file, fresh);
   const changed = course && course.id === data.id && data.version !== course.version;
-  course = data; indexCourse(); loadP(); Speech.init();
+  course = data; setGrammar(); indexCourse(); loadP(); Speech.init(); applyLang();
   return changed;
 }
 async function switchCourse(id) {

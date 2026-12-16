@@ -7,8 +7,15 @@ const dir = process.argv[2];
 if (!dir) { console.error('usage: node tools/build-course.mjs courses/<id>'); process.exit(1); }
 const src = fs.readFileSync(path.join(dir, 'course.txt'), 'utf8').split('\n');
 
-const AR = /[؀-ۿ]/;
+// the "ar" fields hold the target-language text (Arabic, Russian, Spanish...): the name stayed from the first course
+const SCRIPTS = { ar: /[؀-ۿ]/, ru: /[Ѐ-ӿ]/ };
+const LATIN = /[A-Za-zÀ-ÿ]/;
+let AR = SCRIPTS.ar;
 const course = { id: '', title: '', lang: '', ui: '', version: 1, categories: [], units: [], tenses: [], verbs: [], adjs: [] };
+// Arabic defaults; other courses declare their own with @persons / @tense / @adjforms / @adjsubj
+const AR_PERSONS = 8;
+let nPersons = AR_PERSONS;
+let adjForms = 3;
 const overrides = new Map();
 let unit = null, lesson = null, verb = null, adj = null;
 const errors = [];
@@ -39,6 +46,21 @@ src.forEach((raw, i) => {
   if (line.startsWith('@course')) {
     const [id, title, lang, ui, version] = split(line.slice(7));
     Object.assign(course, { id, title, lang, ui, version: Number(version) || 1 });
+    AR = SCRIPTS[lang] || LATIN;
+  } else if (line.startsWith('@persons')) {
+    // @persons אני ~ я | אתה ~ ты | ...   (Hebrew label ~ target pronoun)
+    course.persons = split(line.slice(8)).map((c) => c.split('~').map((x) => x.trim()));
+    if (course.persons.some((c) => c.length !== 2)) errors.push(`${at}: @persons cells are "Hebrew ~ pronoun"`);
+    nPersons = course.persons.length;
+  } else if (line.startsWith('@tense')) {
+    const [id, title] = split(line.slice(6));
+    TENSES[id] = title;
+  } else if (line.startsWith('@adjforms')) {
+    course.adjForms = split(line.slice(9));
+    adjForms = course.adjForms.length;
+  } else if (line.startsWith('@adjsubj')) {
+    // which adjective form goes with each person ("-" = skip that person in the drill)
+    course.adjSubj = split(line.slice(8)).map((x) => (x === '-' ? null : Number(x)));
   } else if (line.startsWith('@category')) {
     const [id, icon, title] = split(line.slice(9));
     course.categories.push({ id, icon, title });
@@ -52,12 +74,19 @@ src.forEach((raw, i) => {
     course.adjs.push(adj);
   } else if (line.startsWith('VA ')) {
     const cells = split(line.slice(3)).map((c) => c.split('~').map((x) => x.trim()));
-    if (cells.length !== 3 || cells.some((c) => c.length !== 2 || !AR.test(c[0]) || AR.test(c[1]))) errors.push(`${at}: adjective row needs 3 "ar ~ tr" cells (m | f | pl)`);
+    if (cells.length !== adjForms || cells.some((c) => c.length !== 2 || !AR.test(c[0]) || AR.test(c[1]))) errors.push(`${at}: adjective row needs ${adjForms} "ar ~ tr" cells`);
     adj.forms = cells;
   } else if (/^V[SP] /.test(line)) {
     const cells = split(line.slice(3)).map((c) => c.split('~').map((x) => x.trim()));
-    if (cells.length !== 8 || cells.some((c) => c.length !== 2 || !AR.test(c[0]) || AR.test(c[1]))) errors.push(`${at}: verb row needs 8 "ar ~ tr" cells`);
+    if (cells.length !== AR_PERSONS || cells.some((c) => c.length !== 2 || !AR.test(c[0]) || AR.test(c[1]))) errors.push(`${at}: verb row needs 8 "ar ~ tr" cells`);
     verb.forms[line[1] === 'S' ? 'subj' : 'past'] = cells;
+  } else if (line.startsWith('V ')) {
+    // V <tense> | form ~ tr | ...  (one cell per person, for courses with @tense)
+    const [tid, ...rest] = split(line.slice(2));
+    const cells = rest.map((c) => c.split('~').map((x) => x.trim()));
+    if (!TENSES[tid]) errors.push(`${at}: unknown tense "${tid}"`);
+    if (cells.length !== nPersons || cells.some((c) => c.length !== 2 || !AR.test(c[0]) || AR.test(c[1]))) errors.push(`${at}: verb row needs ${nPersons} "form ~ tr" cells`);
+    verb.forms[tid] = cells;
   } else if (line.startsWith('X ')) {
     const id = line.slice(2).trim();
     if (!TENSES[id]) errors.push(`${at}: unknown tense "${id}"`);
@@ -106,6 +135,8 @@ src.forEach((raw, i) => {
 });
 
 course.verbs.forEach(deriveTenses);
+if (course.persons && course.adjSubj && course.adjSubj.length !== course.persons.length) errors.push('@adjsubj needs one entry per person');
+for (const t of course.tenses) if (!course.verbs.some((v) => v.forms[t.id])) errors.push(`tense "${t.id}" has no verb forms`);
 const catIds = new Set(course.categories.map((c) => c.id));
 for (const [k, o] of overrides) {
   if (!seen.has(k)) errors.push(`${o.at}: category override for unknown key "${k}"`);
