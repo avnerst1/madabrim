@@ -3,7 +3,7 @@
    (generated from course.txt by tools/build-course.mjs). Progress lives in localStorage. */
 'use strict';
 
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.9.0';
 const $app = document.getElementById('app');
 const $title = document.getElementById('title');
 const $back = document.getElementById('backBtn');
@@ -150,6 +150,9 @@ const Speech = {
     // cancel() is asynchronous on some phones: an utterance queued right after it can be dropped, or an
     // older one can play instead. Wait a moment and only speak if nothing newer was requested meanwhile.
     const token = ++this.token;
+    // nothing playing: speak right away, inside the tap. iOS only lets speech start from the tap itself,
+    // so going through a timer there can leave the 🔊 button silent.
+    if (!speechSynthesis.speaking && !speechSynthesis.pending) { this.utter(text, opts); return; }
     speechSynthesis.cancel();
     setTimeout(() => { if (token === this.token) this.utter(text, opts); }, 70);
   },
@@ -913,6 +916,10 @@ function heVerbForm(v, tid, p) {
     if (h.own) return null;
     form = ['רוצה', 'רוצה', 'רוצים'][g] + ' ' + h.inf;
   } else if (tid === 'past' || tid === 'future') form = h[tid][i];
+  else if (tid === 'pastcont') { // "הייתי כותב"
+    if (h.own || !h.present) return null;
+    form = ['הייתי', 'היית', 'היית', 'היה', 'הייתה', 'היינו', 'הייתם', 'היו'][i] + ' ' + h.present[g];
+  }
   else return null;
   return h.own ? form : `${pron} ${form}`;
 }
@@ -927,13 +934,25 @@ function nounEntry(n, f) {
   EXTRA.set(id, e);
   return e;
 }
-function drillQuestion(kind, prefs) {
+// every question of the chosen kind once, in random order (a "deck"), so a session runs through
+// hundreds of different forms before anything repeats
+function drillDeck(kind, prefs) {
+  const cards = [];
+  if (kind === 'verb') {
+    for (const tense of (course.tenses || []).filter((t) => prefs.tenses.includes(t.id)))
+      for (const v of course.verbs || []) if (v.forms[tense.id]) PERSONS.forEach((_, p) => cards.push({ w: v.id, v, tense, p }));
+  } else if (kind === 'adj') {
+    for (const a of course.adjs || []) ADJ_FORM.forEach((_, f) => cards.push({ w: a.id, a, f }));
+  } else for (const n of course.nouns || []) [0, 1].forEach((f) => cards.push({ w: n.id, n, f }));
+  return shuffle(cards);
+}
+function drillQuestion(kind, prefs, c = {}) {
   const dirOf = (heOk) => (prefs.dir === 'he' && heOk ? 'he' : prefs.dir === 't' || !heOk ? 't' : pick(['t', 'he']));
   if (kind === 'verb') {
     const tenses = (course.tenses || []).filter((t) => prefs.tenses.includes(t.id));
-    const tense = pick(tenses);
-    const v = pick((course.verbs || []).filter((x) => x.forms[tense.id]));
-    const p = Math.floor(Math.random() * PERSONS.length);
+    const tense = c.tense || pick(tenses);
+    const v = c.v || pick((course.verbs || []).filter((x) => x.forms[tense.id]));
+    const p = c.p ?? Math.floor(Math.random() * PERSONS.length);
     const e = conjEntry(v, tense, p);
     const heForm = heVerbForm(v, tense.id, p);
     const dir = dirOf(!!heForm);
@@ -945,11 +964,11 @@ function drillQuestion(kind, prefs) {
     return { e, key: e.id, prompt, answers: [e.ar, `${PERSONS[p][1]} ${e.ar}`], mistake: e };
   }
   if (kind === 'adj') {
-    const a = pick(course.adjs);
+    const a = c.a || pick(course.adjs);
     const dir0 = dirOf(!!a.heb);
     // asking for the base form from the base form is no question: only from Hebrew
     const fs = ADJ_FORM.map((_, f) => f).filter((f) => dir0 === 'he' || a.forms[f][0] !== a.forms[0][0]);
-    const f = fs.length ? pick(fs) : 0;
+    const f = c.f !== undefined && fs.includes(c.f) ? c.f : fs.length ? pick(fs) : 0;
     const dir = fs.length ? dir0 : 'he';
     const [ar, tr] = a.forms[f];
     const id = `AF:${a.id}:${f}`;
@@ -962,8 +981,8 @@ function drillQuestion(kind, prefs) {
     const p = Object.keys(ADJ_SUBJ).find((k) => ADJ_SUBJ[k] === f);
     return { e, key: id, prompt, answers: [ar], mistake: p !== undefined ? adjEntry(a, +p) : null };
   }
-  const n = pick(course.nouns);
-  const f = Math.random() < 0.5 ? 0 : 1;
+  const n = c.n || pick(course.nouns);
+  const f = c.f ?? (Math.random() < 0.5 ? 0 : 1);
   const e = nounEntry(n, f);
   const dir = dirOf(true);
   const name = f ? 'רבים' : 'יחיד';
@@ -993,18 +1012,24 @@ function viewDrill(kind) {
   prefs.tenses = (prefs.tenses || []).filter((t) => allT.includes(t));
   if (!prefs.tenses.length) prefs.tenses = learned.length ? learned : allT;
   const save = () => store.set('lingo:drill', { dir: prefs.dir, tenses: prefs.tenses });
-  let right = 0, total = 0, run = 0, last = null;
-  const retry = []; // wrong answers come back a few questions later
+  let right = 0, total = 0, run = 0, deck = [];
+  const recent = []; // words of the last questions: the same verb / adjective / noun doesn't come back right away
+  const retried = new Set();
+  const retry = []; // a wrong answer comes back once, a few questions later
   const nextQ = () => {
     const due = retry.findIndex((r) => r.at <= total);
     if (due >= 0) return retry.splice(due, 1)[0].q;
-    let q;
-    for (let k = 0; k < 6; k++) { q = drillQuestion(kind, prefs); if (q.key !== last) break; }
-    return q;
+    if (!deck.length) deck = drillDeck(kind, prefs);
+    const words = new Set(deck.map((c) => c.w)).size;
+    const gap = recent.slice(-Math.min(6, Math.max(0, words - 1)));
+    let i = deck.findIndex((c) => !gap.includes(c.w));
+    if (i < 0) i = 0;
+    const c = deck.splice(i, 1)[0];
+    recent.push(c.w); if (recent.length > 10) recent.shift();
+    return drillQuestion(kind, prefs, c);
   };
   const render = () => {
     const q = nextQ();
-    last = q.key;
     const tenseChips = kind === 'verb' ? `<div class="seg drill-tenses">${(course.tenses || []).map((t) =>
       `<button data-tense="${t.id}" class="${prefs.tenses.includes(t.id) ? 'on' : ''}">${esc(t.title)}</button>`).join('')}</div>` : '';
     $app.innerHTML = `<div class="seg drill-kinds">${DRILL_KINDS.filter(([k]) => has[k]).map(([k, t]) => `<button data-kind="${k}" class="${k === kind ? 'on' : ''}">${t}</button>`).join('')}</div>
@@ -1022,7 +1047,7 @@ function viewDrill(kind) {
     $app.querySelectorAll('[data-tense]').forEach((b) => (b.onclick = () => {
       const t = b.dataset.tense;
       if (prefs.tenses.includes(t)) { if (prefs.tenses.length > 1) prefs.tenses = prefs.tenses.filter((x) => x !== t); } else prefs.tenses.push(t);
-      save(); render();
+      deck = []; save(); render();
     }));
     const box = document.getElementById('typed');
     const checkBtn = document.getElementById('check');
@@ -1033,7 +1058,8 @@ function viewDrill(kind) {
       done = true;
       const said = box.value.trim();
       const ok = !gaveUp && drillCorrect(said, q.answers);
-      total++; if (ok) { right++; run++; } else { run = 0; retry.push({ q, at: total + 3 }); if (q.mistake) addMistake(q.mistake); }
+      total++; if (ok) { right++; run++; } else { run = 0; if (!retried.has(q.key)) { retried.add(q.key); retry.push({ q, at: total + 5 }); } if (q.mistake) addMistake(q.mistake); }
+      box.blur(); // close the phone keyboard, so the first tap on 🔊 plays instead of only hiding it
       box.disabled = true; checkBtn.disabled = true; document.getElementById('skip').disabled = true;
       box.style.borderColor = ok ? 'var(--good)' : 'var(--bad)';
       showFeedback(q.e, ok, render, true);
