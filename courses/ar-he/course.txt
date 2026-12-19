@@ -1,4 +1,5 @@
-@course ar-he | ערבית מדוברת | ar | he | 7
+@course ar-he | ערבית מדוברת | ar | he | 8
+@drilltenses present | past | future | pastcont
 @category greet | 👋 | ברכות ונימוסים
 @category class | 🆘 | ערבית חירום ושיחה
 @category intro | 🤝 | היכרות
