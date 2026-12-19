@@ -3,7 +3,7 @@
    (generated from course.txt by tools/build-course.mjs). Progress lives in localStorage. */
 'use strict';
 
-const APP_VERSION = '1.8.1';
+const APP_VERSION = '1.9.0';
 const $app = document.getElementById('app');
 const $title = document.getElementById('title');
 const $back = document.getElementById('backBtn');
@@ -916,6 +916,10 @@ function heVerbForm(v, tid, p) {
     if (h.own) return null;
     form = ['רוצה', 'רוצה', 'רוצים'][g] + ' ' + h.inf;
   } else if (tid === 'past' || tid === 'future') form = h[tid][i];
+  else if (tid === 'pastcont') { // "הייתי כותב"
+    if (h.own || !h.present) return null;
+    form = ['הייתי', 'היית', 'היית', 'היה', 'הייתה', 'היינו', 'הייתם', 'היו'][i] + ' ' + h.present[g];
+  }
   else return null;
   return h.own ? form : `${pron} ${form}`;
 }

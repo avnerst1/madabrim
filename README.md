@@ -29,13 +29,13 @@ VP ar ~ tr | ... (8 cells)        past forms
 @adj id | Hebrew (masculine)      (adjective, anywhere; followed by:)
 VA ar ~ tr | ar ~ tr | ar ~ tr   masculine | feminine | plural
 ```
-Present (بـ), رَح, عَم and بِدّي forms are derived from VS by tools/build-course.mjs.
+Present (بـ), رَح, عَم, بِدّي and كان (past continuous, tense `pastcont`) forms are derived from VS by tools/build-course.mjs.
 `key` is the stable id used for progress tracking: never rename keys of existing items. Reusing a key for the same Arabic text shares progress; the build fails if a key is reused for different text.
 
 Transliteration convention: ח=ح, ח'=خ, ע=ع, ע'=غ, ת'=ث, ד'=ذ, צ=ص, צ'=ض, ט=ط, ט'=ظ, ג'=ج, ק=ق, כ=ك.
 
 ## Features
-- 16 units / 68 lessons (unit 16 = past tense), from letters and harakat to verbs, future/progressive, connectors; unit 14 is bonus everyday situations beyond the course; unit 15 is medical Arabic (avner is a medical student).
+- 17 units / 79 lessons (unit 16 = past tense; unit 17 = avner's private lessons with Yazan, Nov–Dec 2026: 24 more verbs, past, future, كان + verb, clothes, big numbers), from letters and harakat to verbs, future/progressive, connectors; unit 14 is bonus everyday situations beyond the course; unit 15 is medical Arabic (avner is a medical student).
 - Dictionary tab: every word grouped by topic (`@category` list, lesson default `= cat`, per-key overrides `C cat: key, key` at the end of course.txt), with conjugation tables, search and a quiz per topic.
 - Lesson: learn (flashcards), and "תרגול מלא" (`lessonQuiz`), ordered easy→hard: recognise (ar→he, listen) → recall (he→ar) → spell with letter tiles → conjugations (conj lessons) → cloze "which form fits the sentence" → sentence building → typing a whole sentence (similarity ≥ 0.85). Sentences come from the lesson, else from sentences using its words (`sentencesFor`). Focused drills sit in a collapsed "תרגולים ממוקדים" box.
 - Cloze distractors: verb paradigms (past only inside the past unit), بِدّي forms, or generated gender/number/person forms of adjectives and ب-verbs (`inflections`).

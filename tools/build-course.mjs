@@ -21,8 +21,10 @@ let unit = null, lesson = null, verb = null, adj = null, noun = null;
 const errors = [];
 const seen = new Map();
 // conjugation drills: tenses a lesson can unlock ("X <tense>"), all but past derived from the bare (subjunctive) form
-const TENSES = { present: 'הווה', want: 'רוצה ל... (بِدّي)', future: 'עתיד (رَح)', progressive: 'עכשיו (عَم)', past: 'עבר' };
+const TENSES = { present: 'הווה', want: 'רוצה ל... (بِدّي)', future: 'עתיד (رَح)', progressive: 'עכשיו (عَم)', past: 'עבר', pastcont: 'עבר מתמשך (كان + פועל)' };
 const BIDD = [['بِدّي', 'בִּדִּי'], ['بِدَّك', 'בִּדַּכּ'], ['بِدِّك', 'בִּדֶּכּ'], ['بِدُّه', 'בִּדּוֹ'], ['بِدّها', 'בִּדְּהַא'], ['بِدّنا', 'בִּדְּנַא'], ['بِدّكُم', 'בִּדְּכֹּם'], ['بِدّهُم', 'בִּדְּהֹם']];
+// كان + bare form = past continuous / past habit (كُنت أكتُب)
+const KAN = [['كُنت', 'כֻּנְת'], ['كُنت', 'כֻּנְת'], ['كُنتي', 'כֻּנְתִי'], ['كان', 'כַּאן'], ['كانَت', 'כַּאנַת'], ['كُنّا', 'כֻּנַּא'], ['كُنتو', 'כֻּנְתוּ'], ['كانو', 'כַּאנוּ']];
 function present([ar, tr], person) {
   if (person === 0) return [ar.replace(/^آ/, 'با').replace(/^أ([َُِ]?)/, (m, v) => 'ب' + (v || 'َ')), tr.replace(/^א([ַֻ])/, 'ב$1ּ')];
   if (/^ي/.test(ar)) return ['بي' + ar.slice(1).replace(/^ِ/, ''), /^י[ְִ]/.test(tr) ? 'בִּי' + tr.slice(2) : 'בְּ' + tr];
@@ -35,6 +37,7 @@ function deriveTenses(v) {
   v.forms.future = s.map(([ar, tr]) => ['رَح ' + ar, 'רַח ' + tr]);
   v.forms.progressive = s.map(([ar, tr]) => ['عَم ' + ar, 'עַם ' + tr]);
   v.forms.want = s.map(([ar, tr], i) => [BIDD[i][0] + ' ' + ar, BIDD[i][1] + ' ' + tr]);
+  if (v.id !== 'kwn') v.forms.pastcont = s.map(([ar, tr], i) => [KAN[i][0] + ' ' + ar, KAN[i][1] + ' ' + tr]);
   delete v.forms.subj;
 }
 const split = (s) => s.split('|').map((x) => x.trim());
