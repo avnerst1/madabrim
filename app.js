@@ -3,7 +3,7 @@
    (generated from course.txt by tools/build-course.mjs). Progress lives in localStorage. */
 'use strict';
 
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.8.1';
 const $app = document.getElementById('app');
 const $title = document.getElementById('title');
 const $back = document.getElementById('backBtn');
@@ -150,6 +150,9 @@ const Speech = {
     // cancel() is asynchronous on some phones: an utterance queued right after it can be dropped, or an
     // older one can play instead. Wait a moment and only speak if nothing newer was requested meanwhile.
     const token = ++this.token;
+    // nothing playing: speak right away, inside the tap. iOS only lets speech start from the tap itself,
+    // so going through a timer there can leave the 🔊 button silent.
+    if (!speechSynthesis.speaking && !speechSynthesis.pending) { this.utter(text, opts); return; }
     speechSynthesis.cancel();
     setTimeout(() => { if (token === this.token) this.utter(text, opts); }, 70);
   },
@@ -1034,6 +1037,7 @@ function viewDrill(kind) {
       const said = box.value.trim();
       const ok = !gaveUp && drillCorrect(said, q.answers);
       total++; if (ok) { right++; run++; } else { run = 0; retry.push({ q, at: total + 3 }); if (q.mistake) addMistake(q.mistake); }
+      box.blur(); // close the phone keyboard, so the first tap on 🔊 plays instead of only hiding it
       box.disabled = true; checkBtn.disabled = true; document.getElementById('skip').disabled = true;
       box.style.borderColor = ok ? 'var(--good)' : 'var(--bad)';
       showFeedback(q.e, ok, render, true);
