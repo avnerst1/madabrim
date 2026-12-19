@@ -58,6 +58,9 @@ src.forEach((raw, i) => {
   } else if (line.startsWith('@tense')) {
     const [id, title] = split(line.slice(6));
     TENSES[id] = title;
+  } else if (line.startsWith('@drilltenses')) {
+    // only these tenses are offered in the conjugation and writing drills
+    course.drillTenses = split(line.slice(12));
   } else if (line.startsWith('@adjforms')) {
     course.adjForms = split(line.slice(9));
     adjForms = course.adjForms.length;
@@ -196,6 +199,7 @@ for (const a of course.adjs) {
 }
 for (const n of course.nouns) if (!n.forms.length) errors.push(`noun ${n.id}: missing VN row`);
 if (course.persons && course.adjSubj && course.adjSubj.length !== course.persons.length) errors.push('@adjsubj needs one entry per person');
+for (const t of course.drillTenses || []) if (!TENSES[t]) errors.push(`@drilltenses: unknown tense "${t}"`);
 for (const t of course.tenses) if (!course.verbs.some((v) => v.forms[t.id])) errors.push(`tense "${t.id}" has no verb forms`);
 const catIds = new Set(course.categories.map((c) => c.id));
 for (const [k, o] of overrides) {

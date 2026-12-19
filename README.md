@@ -29,7 +29,7 @@ VP ar ~ tr | ... (8 cells)        past forms
 @adj id | Hebrew (masculine)      (adjective, anywhere; followed by:)
 VA ar ~ tr | ar ~ tr | ar ~ tr   masculine | feminine | plural
 ```
-Present (بـ), رَح, عَم, بِدّي and كان (past continuous, tense `pastcont`) forms are derived from VS by tools/build-course.mjs.
+`@drilltenses present | past | future | pastcont` limits the tenses offered in the drills (Arabic: the ones from the private lessons). Present (بـ), رَح, عَم, بِدّي and كان (past continuous, tense `pastcont`) forms are derived from VS by tools/build-course.mjs.
 `key` is the stable id used for progress tracking: never rename keys of existing items. Reusing a key for the same Arabic text shares progress; the build fails if a key is reused for different text.
 
 Transliteration convention: ח=ح, ח'=خ, ע=ع, ע'=غ, ת'=ث, ד'=ذ, צ=ص, צ'=ض, ט=ط, ט'=ظ, ג'=ج, ק=ق, כ=ك.

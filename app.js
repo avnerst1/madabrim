@@ -3,7 +3,7 @@
    (generated from course.txt by tools/build-course.mjs). Progress lives in localStorage. */
 'use strict';
 
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.9.1';
 const $app = document.getElementById('app');
 const $title = document.getElementById('title');
 const $back = document.getElementById('backBtn');
@@ -553,8 +553,10 @@ function sentencePool() {
 const AR_PERSONS = [['אני', 'أنا'], ['אתה', 'إنتَ'], ['את', 'إنتِ'], ['הוא', 'هو'], ['היא', 'هي'], ['אנחנו', 'إحنا'], ['אתם', 'إنتو'], ['הם', 'هُمّ']];
 let PERSONS = AR_PERSONS;
 // tenses taught up to a lesson, or (no lesson) in lessons the learner has opened
+// tenses offered in the drills: all of the course's, or the ones listed by @drilltenses in course.txt
+const drillTenses = () => (course.tenses || []).filter((t) => !course.drillTenses || course.drillTenses.includes(t.id));
 function tensesUpTo(lesson) {
-  return (course.tenses || []).map((t) => ({ ...t, l: LESSONS.find((x) => x.id === t.lesson) }))
+  return drillTenses().map((t) => ({ ...t, l: LESSONS.find((x) => x.id === t.lesson) }))
     .filter((t) => t.l && (lesson ? t.l.index <= lesson.index : P.lessons[t.l.id]));
 }
 function conjEntry(v, tense, p) {
@@ -629,7 +631,7 @@ function entryFromId(id) {
 }
 function dailyQuestions() {
   return mistakeList().slice(0, 20).map(([id]) => entryFromId(id)).filter(Boolean)
-    .map((e) => (e.kind === 'conj' ? { e, type: 'conjPick', tenses: (course.tenses || []).filter((t) => e.verb.forms[t.id]) } : e.kind === 'adj' ? { e, type: 'adjPick' } : makeQuestion(e)));
+    .map((e) => (e.kind === 'conj' ? { e, type: 'conjPick', tenses: drillTenses().filter((t) => e.verb.forms[t.id]) } : e.kind === 'adj' ? { e, type: 'adjPick' } : makeQuestion(e)));
 }
 
 // ---- "which form fits the sentence?" (cloze): a verb or adjective in a sentence is blanked out ----
@@ -796,7 +798,7 @@ function viewQuiz(id, mode) {
   } else if (id === 'conj') {
     const upTo = mode.startsWith('t:') ? null : LESSONS.find((x) => x.id === mode);
     const ids = mode.slice(2).split(',');
-    const tenses = upTo ? tensesUpTo(upTo) : (course.tenses || []).filter((t) => ids.includes(t.id));
+    const tenses = upTo ? tensesUpTo(upTo) : drillTenses().filter((t) => ids.includes(t.id));
     const withAdj = !upTo && ids.includes('adj') && (course.adjs || []).length;
     setHeader('תרגול הטיות', upTo ? `#/lesson/${upTo.id}` : '#/review'); setTab(upTo ? 'home' : 'review');
     if (!tenses.length && !withAdj) {
@@ -870,9 +872,9 @@ function viewQuiz(id, mode) {
 
 function viewConjPicker() {
   setHeader('תרגול הטיות', '#/review'); setTab('review');
-  const all = [...(course.tenses || []), ...((course.adjs || []).length ? [{ id: 'adj', title: adjTitle() }] : [])];
+  const all = [...drillTenses(), ...((course.adjs || []).length ? [{ id: 'adj', title: adjTitle() }] : [])];
   const learned = tensesUpTo().map((t) => t.id);
-  let chosen = new Set(store.get('lingo:conjTenses', null) || [...learned, ...all.filter((t) => t.id === 'adj').map((t) => t.id)]);
+  let chosen = new Set(store.get('lingo:conjTenses', null) || [...(course.drillTenses ? drillTenses().map((t) => t.id) : learned), ...all.filter((t) => t.id === 'adj').map((t) => t.id)]);
   const render = () => {
     $app.innerHTML = `<div class="card"><h3>מה לתרגל?</h3>
       <p class="small muted">מסומנים הזמנים מהשיעורים שכבר פתחת. אפשר לבחור כל שילוב.</p>
@@ -939,7 +941,7 @@ function nounEntry(n, f) {
 function drillDeck(kind, prefs) {
   const cards = [];
   if (kind === 'verb') {
-    for (const tense of (course.tenses || []).filter((t) => prefs.tenses.includes(t.id)))
+    for (const tense of drillTenses().filter((t) => prefs.tenses.includes(t.id)))
       for (const v of course.verbs || []) if (v.forms[tense.id]) PERSONS.forEach((_, p) => cards.push({ w: v.id, v, tense, p }));
   } else if (kind === 'adj') {
     for (const a of course.adjs || []) ADJ_FORM.forEach((_, f) => cards.push({ w: a.id, a, f }));
@@ -949,7 +951,7 @@ function drillDeck(kind, prefs) {
 function drillQuestion(kind, prefs, c = {}) {
   const dirOf = (heOk) => (prefs.dir === 'he' && heOk ? 'he' : prefs.dir === 't' || !heOk ? 't' : pick(['t', 'he']));
   if (kind === 'verb') {
-    const tenses = (course.tenses || []).filter((t) => prefs.tenses.includes(t.id));
+    const tenses = drillTenses().filter((t) => prefs.tenses.includes(t.id));
     const tense = c.tense || pick(tenses);
     const v = c.v || pick((course.verbs || []).filter((x) => x.forms[tense.id]));
     const p = c.p ?? Math.floor(Math.random() * PERSONS.length);
@@ -1003,14 +1005,14 @@ function drillCorrect(typed, answers) {
 
 function viewDrill(kind) {
   setHeader('תרגול כתיבה: הטיות', '#/review'); setTab('review');
-  const has = { verb: (course.verbs || []).length && (course.tenses || []).length, adj: (course.adjs || []).length, noun: (course.nouns || []).length };
+  const has = { verb: (course.verbs || []).length && drillTenses().length, adj: (course.adjs || []).length, noun: (course.nouns || []).length };
   if (!has[kind]) kind = DRILL_KINDS.map(([k]) => k).find((k) => has[k]);
   if (!kind) { $app.innerHTML = '<div class="empty">אין עדיין פעלים, תארים או שמות עצם לתרגול בקורס הזה.</div>'; return; }
   const prefs = drillPrefs();
   const learned = tensesUpTo().map((t) => t.id);
-  const allT = (course.tenses || []).map((t) => t.id);
+  const allT = drillTenses().map((t) => t.id);
   prefs.tenses = (prefs.tenses || []).filter((t) => allT.includes(t));
-  if (!prefs.tenses.length) prefs.tenses = learned.length ? learned : allT;
+  if (!prefs.tenses.length) prefs.tenses = course.drillTenses ? allT : learned.length ? learned : allT;
   const save = () => store.set('lingo:drill', { dir: prefs.dir, tenses: prefs.tenses });
   let right = 0, total = 0, run = 0, deck = [];
   const recent = []; // words of the last questions: the same verb / adjective / noun doesn't come back right away
@@ -1030,7 +1032,7 @@ function viewDrill(kind) {
   };
   const render = () => {
     const q = nextQ();
-    const tenseChips = kind === 'verb' ? `<div class="seg drill-tenses">${(course.tenses || []).map((t) =>
+    const tenseChips = kind === 'verb' ? `<div class="seg drill-tenses">${drillTenses().map((t) =>
       `<button data-tense="${t.id}" class="${prefs.tenses.includes(t.id) ? 'on' : ''}">${esc(t.title)}</button>`).join('')}</div>` : '';
     $app.innerHTML = `<div class="seg drill-kinds">${DRILL_KINDS.filter(([k]) => has[k]).map(([k, t]) => `<button data-kind="${k}" class="${k === kind ? 'on' : ''}">${t}</button>`).join('')}</div>
       ${tenseChips}
